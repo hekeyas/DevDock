@@ -1,0 +1,80 @@
+.panel {
+  padding: 16px;
+  text-align: start;
+}
+.compact,
+.label,
+.row {
+  display: flex;
+  align-items: center;
+}
+.compact {
+  justify-content: center;
+}
+.label {
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.spinner {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border: 2px solid var(--line);
+  border-top-color: var(--fgColor-accent);
+  border-radius: 50%;
+}
+.rows {
+  display: grid;
+  gap: 22px;
+  margin-top: 21px;
+}
+.row {
+  gap: 12px;
+  min-height: 36px;
+}
+.tile,
+.lines i {
+  display: block;
+  background: var(--controlTrack-bgColor-rest);
+  border-radius: 4px;
+}
+.tile {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.lines {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 420px);
+}
+.lines i {
+  width: 52%;
+  height: 10px;
+}
+.lines i + i {
+  width: 80%;
+  height: 7px;
+}
+.row:nth-child(even) .lines i:first-child {
+  width: 67%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: devdock-spin 0.85s linear infinite;
+  }
+  .rows {
+    animation: breathe 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes breathe {
+    to {
+      opacity: 0.46;
+    }
+  }
+  @keyframes devdock-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+}

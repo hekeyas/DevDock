@@ -1,0 +1,16 @@
+.local/
+/repositories/
+.next/
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+.env
+.env.local
+.env.*
+!.env.example
+.DS_Store
+.ruff_cache/
+.pytest_cache/
+/frontend/next-env.d.ts

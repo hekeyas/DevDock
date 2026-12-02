@@ -1,0 +1,153 @@
+.viewport {
+  --app-header-height: 62px;
+}
+.shell {
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: var(--app-header-height) minmax(0, 1fr);
+  overflow: hidden;
+}
+.page {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.header {
+  color: var(--ink);
+  background: var(--bg-soft);
+  box-shadow: inset 0 -1px var(--line);
+}
+.bar {
+  width: min(1240px, 100%);
+  height: var(--app-header-height);
+  margin: 0 auto;
+  padding-inline: clamp(18px, 3.5vw, 52px);
+  display: grid;
+  grid-template-columns: 1fr max-content max-content clamp(100px, 14vw, 155px);
+  align-items: center;
+  column-gap: 18px;
+}
+.brand,
+.settings,
+.account {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: inherit;
+  white-space: nowrap;
+}
+.bar .brand {
+  justify-self: start;
+  color: var(--ink);
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.8px;
+  font-weight: 690;
+  gap: 10px;
+}
+.mark {
+  height: 32px;
+  width: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--fgColor-onEmphasis);
+  background: var(--bgColor-emphasis);
+}
+.account,
+.settings {
+  font-size: 13px;
+}
+.bar .settings {
+  color: var(--muted);
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+.bar .settings:hover,
+.bar .settings[aria-current] {
+  color: var(--ink);
+  background: var(--control-transparent-bgColor-hover);
+}
+.bar .settings[aria-current] svg {
+  color: var(--link);
+}
+.account {
+  border-left: 1px solid var(--line);
+  padding-left: 17px;
+  font-weight: 550;
+  min-width: 0;
+}
+.accountButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.accountButton:hover,
+.accountButton[aria-expanded="true"] {
+  background: var(--control-transparent-bgColor-hover);
+}
+.account svg {
+  flex-shrink: 0;
+}
+.controls {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.controls button:hover,
+.controls button[aria-expanded="true"],
+.controls button[aria-pressed="true"] {
+  background: var(--control-transparent-bgColor-selected);
+}
+.accountButton > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 540px) {
+  .viewport {
+    --app-header-height: 54px;
+  }
+  .bar {
+    grid-template-columns: minmax(0, 1fr) auto auto minmax(48px, 19vw);
+    gap: 5px;
+    padding-inline: 10px;
+  }
+  .controls button span,
+  .settings span:not(.link-pending) {
+    display: none;
+  }
+  .bar .settings {
+    padding-inline: 3px;
+  }
+  .account {
+    padding-left: 9px;
+    gap: 5px;
+  }
+}

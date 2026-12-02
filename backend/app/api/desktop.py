@@ -1,0 +1,754 @@
+import asyncio
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
+
+from app.db.models import ChatExchange, DesktopSetting, GitCheckout
+from app.db.session import Session
+from app.services import (
+    agent_model,
+    model_catalog,
+    chat_context,
+    project_preferences,
+    github,
+    local_git,
+    local_tools,
+    page_skills,
+    project_agent,
+    project_map,
+    repository_draft,
+    workbench_agent,
+)
+from app.services.directory_picker import pick_directory
+from app.services.editor import editor
+from app.services.github import DesktopError
+
+login = github.DeviceLogin(on_authorized=lambda: github.set_connection("device"))
+auth_actions = asyncio.Lock()
+LOOPBACK = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?", re.I)
+
+
+def local_client(request: Request, response: Response):
+    # The Next.js proxy forwards the original Host. A browser on another origin
+    # cannot set this custom header without a successful CORS preflight.
+    for host in (
+        request.headers.get("host", ""),
+        request.headers.get("x-forwarded-host"),
+    ):
+        if host is not None and not LOOPBACK.fullmatch(host):
+            raise DesktopError("请在本机打开 DevDock。", 403)
+    origin = request.headers.get("origin")
+    if origin and origin not in {
+        f"http://{host}:{port}"
+        for host in ("localhost", "127.0.0.1", "[::1]")
+        for port in (3100, 8100)
+    }:
+        raise DesktopError("请从本机 DevDock 页面发起操作。", 403)
+    if request.headers.get("x-devdock-client") != "desktop":
+        raise DesktopError("请通过 DevDock 工作台访问。", 403)
+    response.headers["Cache-Control"] = "no-store"
+
+
+router = APIRouter(
+    prefix="/api/v1/desktop", tags=["本机仓库"], dependencies=[Depends(local_client)]
+)
+
+
+class CloneRequest(BaseModel):
+    github_id: int = Field(gt=0, le=2**63 - 1)
+    root: str | None = None
+
+
+class CreateRepositoryRequest(BaseModel):
+    owner: str = Field(min_length=1)
+    name: str
+    description: str = Field(default="", max_length=350)
+    visibility: Literal["private", "public"] = "private"
+    auto_init: bool = False
+    readme: str | None = Field(default=None, max_length=65536)
+
+
+class DraftRequest(BaseModel):
+    brief: str = Field(min_length=1, max_length=4000)
+    name: str = Field(default="", max_length=100)
+    description: str = Field(default="", max_length=350)
+
+
+class ReadmeRequest(BaseModel):
+    content: str = Field(max_length=65536)
+
+
+class ImportRequest(BaseModel):
+    directory: str = Field(min_length=1)
+
+
+class BranchRequest(BaseModel):
+    ref: str
+    expected: str
+
+
+class AgentTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(max_length=3000)
+
+
+class AgentRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[AgentTurn] = Field(default_factory=list, max_length=8)
+
+
+class ChatFlags(BaseModel):
+    read: bool
+    suggest: bool
+
+
+class ApplyRequest(BaseModel):
+    chat_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    position: int | None = Field(default=None, ge=1)
+    proposal: str = Field(min_length=1, max_length=100)
+    version: str
+
+
+class PageAgentRequest(AgentRequest):
+    origin_chat: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    origin_position: int | None = Field(default=None, ge=1)
+    chat_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    revision: int = Field(default=0, ge=0)
+    use_memory: bool = True
+    suggest_memory: bool = True
+    page: str = Field(max_length=650)
+    version: str = Field(max_length=80)
+    active_file: str | None = Field(default=None, max_length=2048)
+    graph_node: str | None = Field(default=None, max_length=4096)
+    graph_version: str | None = Field(default=None, max_length=64)
+    source_page: str | None = Field(default=None, max_length=650)
+
+
+class PageToolRequest(BaseModel):
+    page: str = Field(max_length=650)
+    version: str
+    tool: str
+
+
+class CloneRootRequest(BaseModel):
+    root: str
+
+
+class BrowseRequest(BaseModel):
+    directory: str | None = None
+
+
+def clone_root(db) -> str:
+    saved = db.get(DesktopSetting, "clone_root")
+    return saved.value if saved else str(local_git.library())
+
+
+def checkout_view(row: GitCheckout) -> dict:
+    return {
+        key: getattr(row, key)
+        for key in (
+            "id",
+            "full_name",
+            "directory",
+            "visibility",
+            "status",
+            "message",
+            "percent",
+        )
+    }
+
+
+def fetch_checkout(db, repo_id: int) -> GitCheckout:
+    row = db.get(GitCheckout, repo_id) if 0 < abs(repo_id) < 2**63 else None
+    if row is None:
+        raise DesktopError("本机还没有这个仓库。", 404)
+    return row
+
+
+def ready_directory(db, repo_id: int) -> Path:
+    row = fetch_checkout(db, repo_id)
+    if row.status != "ready":
+        raise DesktopError("请等待仓库准备就绪。", 409)
+    return Path(row.directory)
+
+
+def lock_checkout(db, repo_id: int):
+    if db.get_bind().dialect.name == "postgresql" and not db.scalar(
+        select(func.pg_try_advisory_xact_lock(repo_id))
+    ):
+        raise DesktopError("有其他 Git 操作正在运行，请稍后重试。", 409)
+
+
+@router.get("/account")
+def account():
+    return github.account()
+
+
+@router.post("/auth/start")
+async def start_login():
+    async with auth_actions:
+        return login.start()
+
+
+@router.get("/auth/status")
+async def login_status():
+    return login.snapshot()
+
+
+@router.post("/auth/cancel")
+async def cancel_login():
+    async with auth_actions:
+        await login.cancel()
+        return login.snapshot()
+
+
+@router.post("/auth/logout")
+async def logout():
+    async with auth_actions:
+        await login.cancel()
+        github.set_connection("disconnected")
+        return {"login": None, "disconnected": True}
+
+
+@router.post("/auth/reconnect")
+async def reconnect():
+    async with auth_actions:
+        await login.cancel()
+        return await asyncio.to_thread(github.connect_system_account)
+
+
+@router.get("/repositories")
+def repositories():
+    return github.repositories()
+
+
+@router.post("/repositories", status_code=201)
+async def create_repository(data: CreateRepositoryRequest):
+    async with auth_actions:
+        return await asyncio.to_thread(github.create_repository, **data.model_dump())
+
+
+@router.post("/repositories/draft")
+def generate_draft(data: DraftRequest):
+    return repository_draft.generate(**data.model_dump())
+
+
+@router.get("/agents/page-skill")
+def page_skill(path: str):
+    return page_skills.load(path).view()
+
+
+@router.post("/agents/check-tool")
+def check_tool(data: PageToolRequest):
+    page_skills.load(data.page).check(data.version, data.tool, agent="workbench")
+    return {"available": True}
+
+
+def conversation_scope(repo_id):
+    if repo_id is None:
+        return "workbench:" + (github.account().get("login") or "")
+    with Session() as db:
+        fetch_checkout(db, repo_id)
+    return f"project:{repo_id}"
+
+
+@router.get("/agents/chats")
+def list_chats(repo_id: int | None = None):
+    scope = conversation_scope(repo_id)
+    with Session() as db:
+        return chat_context.listing(db, scope)
+
+
+@router.post("/agents/chats")
+def create_chat(repo_id: int | None = None):
+    scope = conversation_scope(repo_id)
+    with Session.begin() as db:
+        return chat_context.create(db, scope)
+
+
+@router.get("/agents/chats/{chat_id}")
+def get_chat(chat_id: str, repo_id: int | None = None):
+    scope = conversation_scope(repo_id)
+    with Session() as db:
+        return chat_context.turns(db, scope, chat_id)
+
+
+@router.put("/checkouts/{repo_id}/agent/chats/{chat_id}/flags")
+def update_chat_flags(repo_id: int, chat_id: str, flags: ChatFlags):
+    with Session.begin() as db:
+        chat = chat_context.find(db, f"project:{repo_id}", chat_id)
+        chat.use_memory, chat.suggest_memory = flags.read, flags.suggest
+    return flags
+
+
+@router.post("/checkouts/{repo_id}/agent/memories/{chat_id}/{position}")
+def accept_memory(repo_id: int, chat_id: str, position: int):
+    with Session.begin() as db:
+        chat_context.find(db, conversation_scope(repo_id), chat_id)
+        exchange = db.get(ChatExchange, (chat_id, position), with_for_update=True)
+        candidate = json.loads(exchange.response).get("candidate") if exchange else None
+        if not candidate:
+            raise DesktopError("此回复没有记忆建议。", 404)
+        response = json.loads(exchange.response)
+        if not response.get("accepted"):
+            project_preferences.remember(db, repo_id, candidate, chat_id)
+            exchange.response = json.dumps(
+                {**response, "accepted": True}, ensure_ascii=False
+            )
+    return {"saved": True}
+
+
+@router.post("/agents/workbench")
+def workbench_request(data: PageAgentRequest):
+    skill = page_skills.load(data.page)
+    skill.check(data.version)
+    library = checkouts()
+    connection = model_catalog.read().connection()
+
+    def delegate(repo_id, brief):
+        # The checkout is bound by the page route; the model cannot supply a path or ID.
+        with Session() as db:
+            root = ready_directory(db, repo_id)
+            prefs = project_preferences.read(db, repo_id)
+        child_skill = page_skills.load(f"/local/{repo_id}/agent")
+        return project_agent.ask(
+            root,
+            "用户请求：" + data.message + "\n只读子任务：" + brief,
+            [],
+            child_skill,
+            data.active_file if skill.name == "checkout-editor" else None,
+            skill.path,
+            prefs,
+            model_catalog.read().connection(prefs.profile),
+            use_memory=data.use_memory,
+            suggest_memory=False,
+            read_only=True,
+        )
+
+    def execute(history):
+        return workbench_agent.plan(
+            message=data.message,
+            history=history,
+            active_file=data.active_file,
+            items=library["items"],
+            root=library["root"],
+            skill=skill,
+            connection=connection,
+            delegate=delegate,
+        )
+
+    if data.chat_id:
+        return chat_context.run(conversation_scope(None), data, execute, connection)
+    return execute([turn.model_dump() for turn in data.history])
+
+
+@router.get("/checkouts/{repo_id}/map")
+def checkout_map(repo_id: int):
+    with Session() as db:
+        root = ready_directory(db, repo_id)
+    return project_map.build(root)
+
+
+@router.get("/checkouts/{repo_id}/map/source")
+def checkout_map_source(repo_id: int, path: str, line: int, version: str):
+    with Session() as db:
+        root = ready_directory(db, repo_id)
+    return project_map.excerpt(root, path, line, version)
+
+
+@router.post("/checkouts/{repo_id}/agent")
+def project_request(repo_id: int, data: PageAgentRequest):
+    skill = page_skills.load(f"/local/{repo_id}/agent")
+    if data.page != skill.path:
+        raise DesktopError("项目 Agent 与当前页面不匹配。", 409)
+    skill.check(data.version, "project_read", agent="project")
+    if data.source_page:
+        source = page_skills.load(data.source_page)
+        if "handoff_project" not in source.available("workbench") or (
+            source.params.get("id") and source.params["id"] != str(repo_id)
+        ):
+            raise DesktopError("交接任务与目标仓库不匹配。", 409)
+        if data.active_file and source.name != "checkout-editor":
+            raise DesktopError("交接文件只能来自当前项目编辑器。", 409)
+    if data.graph_node is not None or data.graph_version is not None:
+        if (
+            not (
+                data.graph_node
+                and data.graph_version
+                and data.source_page == f"/local/{repo_id}/map"
+            )
+            or data.origin_chat
+        ):
+            raise DesktopError("请选择当前仓库脉络图中的节点。", 409)
+    origin = None
+    owner_scope = conversation_scope(None) if data.origin_chat else None
+    with Session() as db:
+        if data.origin_chat:
+            origin = chat_context.handoff_source(
+                db, owner_scope, data.origin_chat, data.origin_position, repo_id, data
+            )
+        root = ready_directory(db, repo_id)
+        preferences = project_preferences.read(db, repo_id)
+        if data.chat_id:
+            chat = chat_context.find(db, f"project:{repo_id}", data.chat_id)
+            data.use_memory &= chat.use_memory
+            data.suggest_memory &= chat.suggest_memory
+    connection = model_catalog.read().connection(preferences.profile)
+
+    def execute(history):
+        graph = (
+            project_map.focus(
+                project_map.build(root), data.graph_node, data.graph_version
+            )
+            if data.graph_node
+            else None
+        )
+        result = project_agent.ask(
+            root,
+            data.message,
+            history,
+            skill,
+            graph["node"]["path"] if graph else data.active_file,
+            data.source_page,
+            preferences,
+            connection,
+            data.use_memory,
+            data.suggest_memory,
+            **({"graph_context": graph} if graph else {}),
+        )
+        if origin:
+            result["origin"] = origin
+        return result
+
+    if data.chat_id:
+        return chat_context.run(
+            f"project:{repo_id}", data, execute, connection, repo_id
+        )
+    return execute([turn.model_dump() for turn in data.history])
+
+
+@router.post("/checkouts/{repo_id}/agent/apply")
+def apply_proposal(repo_id: int, data: ApplyRequest):
+    page_skills.load(f"/local/{repo_id}/agent").check(
+        data.version, "project_apply", agent="project"
+    )
+    with Session.begin() as db:
+        root = ready_directory(db, repo_id)
+        lock_checkout(db, repo_id)
+        exchange = None
+        if data.chat_id:
+            chat_context.find(db, f"project:{repo_id}", data.chat_id)
+            exchange = db.get(
+                ChatExchange, (data.chat_id, data.position), with_for_update=True
+            )
+            if (
+                not exchange
+                or json.loads(exchange.response).get("proposal") != data.proposal
+            ):
+                raise DesktopError("此修改建议与会话不匹配。", 409)
+        applied = project_agent.apply(root, data.proposal)
+        if exchange:
+            original = json.loads(exchange.response)
+            if original.get("origin"):
+                chat_context.report(
+                    db,
+                    original["origin"],
+                    "项目 Agent 已写入工作区：" + "、".join(applied["applied"]),
+                )
+            exchange.response = json.dumps(
+                {**json.loads(exchange.response), "applied": True}, ensure_ascii=False
+            )
+        return applied
+
+
+@router.get("/repositories/lookup")
+def lookup_repository(address: str):
+    name = local_git.github_name(address)
+    if not name:
+        raise DesktopError("请输入 GitHub 仓库地址或 所有者/仓库名。", 422)
+    return github.github_api("repos/" + name, github.PROJECT_FIELDS)
+
+
+@router.put("/repositories/{repo_id}/readme")
+async def retry_readme(repo_id: int, data: ReadmeRequest):
+    def write():
+        source = github.connection()
+        repo = github.github_api(
+            f"repositories/{repo_id}",
+            "{id,full_name,owner:.owner.login}",
+            source=source,
+        )
+        account = github.github_api("user", "{login}", source=source)
+        if (
+            repo["id"] != repo_id
+            or repo["owner"].casefold() != account["login"].casefold()
+        ):
+            raise DesktopError("请使用仓库所有者的 GitHub 账号写入 README。", 403)
+        github.write_readme(repo, data.content, source)
+        return {"saved": True}
+
+    async with auth_actions:
+        return await asyncio.to_thread(write)
+
+
+@router.post("/checkouts/import")
+def import_checkout(data: ImportRequest):
+    root, name = local_git.import_directory(data.directory)
+    with Session.begin() as db:
+        # Imported working copies have local IDs, independent of GitHub accounts.
+        db.execute(
+            insert(GitCheckout)
+            .values(
+                id=-(secrets.randbits(52) + 1),
+                full_name=name,
+                directory=str(root),
+                visibility="local",
+                status="ready",
+                message="已导入",
+                percent=None,
+            )
+            .on_conflict_do_nothing(index_elements=["directory"])
+        )
+        row = db.scalars(
+            select(GitCheckout)
+            .where(GitCheckout.directory == str(root))
+            .with_for_update()
+        ).one()
+        if row.status == "failed":
+            row.status, row.message, row.percent = "ready", "已导入", None
+        return checkout_view(row)
+
+
+@router.get("/settings/tools")
+def settings_tools():
+    return local_tools.paths()
+
+
+@router.get("/settings/agents")
+def get_agent_settings():
+    return model_catalog.read().public()
+
+
+@router.post("/settings/agents/discover")
+def discover_models(data: model_catalog.Draft):
+    return agent_model.discover(model_catalog.resolve(data, "catalog-check").runtime())
+
+
+@router.post("/settings/agents/models")
+def import_model(data: model_catalog.ImportModel):
+    return model_catalog.import_model(data)
+
+
+@router.put("/settings/agents/default")
+def set_default_model(data: model_catalog.SetDefault):
+    return model_catalog.set_default(data)
+
+
+@router.get("/checkouts/{repo_id}/agent/settings")
+def get_project_settings(repo_id: int):
+    with Session() as db:
+        fetch_checkout(db, repo_id)
+        return project_preferences.read(db, repo_id)
+
+
+@router.put("/checkouts/{repo_id}/agent/settings")
+def save_project_settings(repo_id: int, data: project_preferences.ProjectPreferences):
+    with Session.begin() as db:
+        return project_preferences.save(db, repo_id, data)
+
+
+@router.put("/settings/clone-root")
+def save_clone_root(data: CloneRootRequest):
+    root = str(local_git.writable_root(data.root))
+    with Session.begin() as db:
+        db.execute(
+            insert(DesktopSetting)
+            .values(name="clone_root", value=root)
+            .on_conflict_do_update(index_elements=["name"], set_={"value": root})
+        )
+    return {"root": root}
+
+
+@router.post("/directories/browse")
+def browse(data: BrowseRequest):
+    return local_git.browse_directories(data.directory)
+
+
+@router.post("/directories/pick")
+async def choose_directory(data: BrowseRequest, request: Request):
+    return {"directory": await pick_directory(data.directory, request.is_disconnected)}
+
+
+@router.get("/checkouts")
+def checkouts():
+    with Session() as db:
+        rows = db.scalars(
+            select(GitCheckout).order_by(GitCheckout.created_at.desc(), GitCheckout.id)
+        )
+        return {
+            "root": clone_root(db),
+            "items": [checkout_view(row) for row in rows],
+        }
+
+
+@router.post("/checkouts", status_code=202)
+def enqueue(data: CloneRequest):
+    selected = local_git.writable_root(data.root) if data.root is not None else None
+    source = github.repository(data.github_id)
+    if source.get("id") != data.github_id:
+        raise DesktopError("GitHub 返回了不同的仓库，请刷新列表。", 409)
+    try:
+        with Session.begin() as db:
+            root = selected or local_git.writable_root(clone_root(db))
+            target = local_git.destination(source["full_name"], root)
+            values = dict(
+                id=data.github_id,
+                full_name=source["full_name"],
+                directory=str(target),
+                visibility=source["visibility"],
+                status="queued",
+                message="等待克隆",
+                percent=None,
+            )
+            db.execute(
+                insert(GitCheckout)
+                .values(**values)
+                .on_conflict_do_nothing(index_elements=["id"])
+            )
+            row = db.get(GitCheckout, data.github_id, with_for_update=True)
+            if row.status == "failed" or (
+                row.status == "ready" and not os.path.lexists(row.directory)
+            ):
+                for key, value in values.items():
+                    setattr(row, key, value)
+            elif data.root is not None and row.directory != str(target):
+                raise DesktopError(
+                    f"该仓库已有任务或工作副本，保存位置为 {row.directory}。", 409
+                )
+            return checkout_view(row)
+    except IntegrityError:
+        raise DesktopError("保存位置已由其他仓库使用，请检查目录。", 409) from None
+
+
+@router.get("/checkouts/{repo_id}")
+def local_details(repo_id: int):
+    with Session() as db:
+        row = checkout_view(fetch_checkout(db, repo_id))
+    result = {"checkout": row, "state": None, "local_error": None, "can_reclone": False}
+    if row["status"] == "ready":
+        path = Path(row["directory"])
+        try:
+            result["state"] = local_git.details(path)
+        except DesktopError as exc:
+            result["local_error"] = str(exc)
+            result["can_reclone"] = repo_id > 0 and not os.path.lexists(path)
+    return result
+
+
+@router.get("/checkouts/{repo_id}/changes")
+def checkout_changes(repo_id: int):
+    with Session() as db:
+        path = ready_directory(db, repo_id)
+    return local_git.change_summary(path)
+
+
+@router.get("/checkouts/{repo_id}/diff")
+def checkout_diff(repo_id: int, path: str):
+    with Session() as db:
+        root = ready_directory(db, repo_id)
+    return local_git.file_diff(root, path)
+
+
+@router.post("/checkouts/{repo_id}/branch")
+def change_branch(repo_id: int, data: BranchRequest):
+    with Session.begin() as db:
+        path = ready_directory(db, repo_id)
+        lock_checkout(db, repo_id)
+        return {"branch": local_git.switch_branch(path, data.ref, data.expected)}
+
+
+@router.post("/checkouts/{repo_id}/pull")
+def pull(repo_id: int):
+    with Session.begin() as db:
+        row = fetch_checkout(db, repo_id)
+        if row.status != "ready":
+            raise DesktopError("请等克隆完成后再拉取。", 409)
+        lock_checkout(db, row.id)
+        return {"message": local_git.pull(Path(row.directory), row.full_name)}
+
+
+@router.post("/checkouts/{repo_id}/open")
+def open_checkout(repo_id: int):
+    with Session() as db:
+        row = fetch_checkout(db, repo_id)
+        if row.status != "ready":
+            raise DesktopError("请等克隆完成后再打开目录。", 409)
+        directory = Path(row.directory)
+    local_git.verify_checkout(directory)
+    opener = shutil.which("open" if sys.platform == "darwin" else "xdg-open")
+    if not opener:
+        raise DesktopError("系统文件管理器不可用，请复制页面上的本地路径。", 503)
+    try:
+        subprocess.run(
+            [opener, str(directory)], check=True, capture_output=True, timeout=10
+        )
+    except (subprocess.SubprocessError, OSError):
+        raise DesktopError(
+            "无法打开文件管理器，请复制本地路径后手动打开。", 503
+        ) from None
+    return {"opened": True}
+
+
+@router.post("/checkouts/{repo_id}/editor")
+def open_editor(
+    repo_id: int, request: Request, response: Response, file: str | None = None
+):
+    with Session() as db:
+        row = fetch_checkout(db, repo_id)
+        if row.status != "ready":
+            raise DesktopError("请等克隆完成后再打开编辑器。", 409)
+        directory, name = Path(row.directory), row.full_name
+    local_git.verify_checkout(directory)
+    selected = None
+    if file is not None:
+        relative = Path(file)
+        if (
+            "\0" in file
+            or relative.is_absolute()
+            or ".." in relative.parts
+            or any(s.lower() == ".git" for s in relative.parts)
+        ):
+            raise DesktopError("无效的仓库文件路径。", 422)
+        path = directory / relative
+        if path.resolve().is_relative_to(directory) and path.is_file():
+            selected = path
+    origin = request.headers.get("origin")
+    authority = request.headers.get("x-forwarded-host") or request.headers["host"]
+    host = urlsplit(origin or ("http://" + authority)).hostname
+    if host not in {"localhost", "127.0.0.1"}:
+        raise DesktopError("请通过 http://localhost:3100 打开本地编辑器。", 403)
+    connection = editor.open()
+    response.set_cookie(
+        "devdock_editor",
+        connection.token,
+        path=connection.prefix,
+        httponly=True,
+        samesite="strict",
+    )
+    return {
+        "url": connection.workspace_url(host, directory, selected),
+        "full_name": name,
+    }

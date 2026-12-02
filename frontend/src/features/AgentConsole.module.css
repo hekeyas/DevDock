@@ -1,0 +1,170 @@
+.embedded {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  overflow: hidden;
+}
+.thread {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.embedded .thread {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  scrollbar-gutter: stable;
+}
+.embedded .composer {
+  margin: 8px;
+  padding: 9px;
+  flex: none;
+}
+.embedded .composer label {
+  font-size: 12px;
+}
+.embedded .user,
+.embedded .answer {
+  padding: 9px;
+}
+.embedded .composer button {
+  justify-self: end;
+}
+.composer,
+.answer,
+.user {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px;
+}
+.composer {
+  display: grid;
+  justify-items: start;
+  gap: 9px;
+  background: var(--bg-soft);
+}
+.composer label,
+.agentLabel {
+  font-weight: 600;
+}
+.composer textarea {
+  width: 100%;
+  min-height: 52px;
+  max-height: min(130px, 20dvh);
+  resize: vertical;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bgColor-default);
+  font: inherit;
+  color: var(--ink);
+}
+@media (max-height: 510px) {
+  .embedded .composer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 4px 8px;
+  }
+  .embedded .composer label {
+    grid-column: 1 / -1;
+  }
+  .embedded .composer textarea {
+    height: 48px;
+    min-height: 40px;
+  }
+}
+.user {
+  justify-self: end;
+  background: var(--bgColor-accent-muted);
+  max-width: 90%;
+}
+.user p {
+  white-space: pre-wrap;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.agentLabel,
+.operation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.agentLabel {
+  color: var(--muted);
+  font-size: 12px;
+}
+.answer article {
+  padding: 8px 0;
+}
+.operation,
+.proposal {
+  margin-top: 10px;
+}
+.operation code,
+.facts,
+.readFiles code {
+  overflow-wrap: anywhere;
+}
+.readFiles code {
+  display: block;
+  margin-left: 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.proposal summary,
+.readFiles summary {
+  cursor: pointer;
+  font-size: 13px;
+  padding: 5px 0;
+}
+.proposal button {
+  margin-top: 8px;
+}
+.facts {
+  margin: 6px 0;
+  padding-left: 22px;
+  max-height: 230px;
+  overflow: auto;
+}
+
+.chatTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.chatMenu {
+  min-width: 0;
+  flex: 1;
+}
+.chatMenu button {
+  max-width: 100%;
+  overflow: hidden;
+}
+.chatTools details {
+  position: relative;
+}
+.chatTools details > div {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  top: 100%;
+  display: grid;
+  gap: 8px;
+  width: max-content;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bgColor-default);
+}
+.chatTools summary {
+  cursor: pointer;
+}
