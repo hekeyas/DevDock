@@ -5,67 +5,76 @@ const nodes = {
     "项目脉络图",
     "Workflow",
     "violet",
-    "导入仓库后，DevDock 从源码归纳功能和关联。你可以核对出处，也可以补上遗漏的关系。",
+    "有图有据，心里有数",
+    "AI 读源码，画初稿。漏了条线？补一笔再保存。",
   ],
   local: [
     "本地仓库",
     "Repo",
     "blue",
-    "打开电脑上的项目，查看文件和提交记录，或生成项目脉络图。",
+    "仓库不搬家，原地就开工",
+    "选个本地项目，翻文件、查提交、画图谱。",
   ],
   index: [
     "源码索引",
     "Search",
     "green",
-    "找到功能背后的定义和调用位置，为图谱里的连线提供依据。",
+    "千头万绪，索引带路",
+    "查定义，找调用，不用翻遍整个仓库。",
   ],
   source: [
     "源码定位",
     "FileCode",
     "blue",
-    "顺着功能之间的连线，查看相关代码在哪个文件、哪一行。",
+    "千行万行，就找这行",
+    "顺着图上的连线，找到对应的文件和行号。",
   ],
   agent: [
     "项目 Agent",
     "SparkleFill",
     "violet",
-    "选中图里的函数或文件，问 AI 这段代码做了什么，或请它提出修改方案。",
+    "读码卡壳？问问 AI",
+    "选中文件，让 AI 讲讲思路，或请它起草补丁。",
   ],
   repo: [
     "GitHub 仓库",
     "RepoClone",
     "blue",
-    "登录 GitHub，找到你有权访问的仓库，选一个本地目录存放代码。",
+    "远在 GitHub，近在手边",
+    "登录 GitHub，选好仓库和目录，克隆到本机。",
   ],
   git: [
     "Git 历史",
     "GitBranch",
     "gold",
-    "查看每次提交改了什么，再对照工作区里还没提交的改动。",
+    "谁改的？哦，是我。",
+    "翻翻提交记录，再对照手头还没提交的改动。",
   ],
   edit: [
     "代码编辑器",
     "Code",
     "green",
-    "在浏览器里编辑本地文件，用内置终端运行项目或执行测试。",
+    "写两行，跑一遍",
+    "在浏览器里改文件，用内置终端跑测试。少切一个窗口。",
   ],
   patch: [
     "补丁审阅",
     "FileDiff",
     "green",
-    "逐个文件对照 AI 建议增删的代码。点击「应用修改」后，改动才会写入工作区。",
+    "AI 提笔，你拍板",
+    "逐行看增删。点「应用修改」后，补丁才写入本地。",
   ],
 };
 const edges = [
-  ["local", "map", "查看结构"],
-  ["index", "map", "提取关系"],
-  ["map", "source", "跳到代码"],
+  ["local", "map", "生成图谱"],
+  ["index", "map", "梳理关联"],
+  ["map", "source", "直达源码"],
   ["map", "agent", "解读代码"],
   ["repo", "local", "克隆项目"],
   ["local", "index", "分析文件"],
   ["local", "git", "查看提交"],
   ["source", "edit", "打开文件"],
-  ["agent", "patch", "起草修改"],
+  ["agent", "patch", "起草补丁"],
   ["edit", "agent", "选中文件"],
   ["patch", "git", "核对改动"],
   ["git", "edit", "查看文件"],
@@ -88,6 +97,7 @@ function card(id, tag) {
     name +
     (tag ? "<small>" + tag + "</small>" : "") +
     "</span>";
+  if (!tag) el.lastElementChild.id = "node-title";
   if (tag) {
     el.setAttribute("aria-label", name + "，" + tag);
     el.onclick = () => select(id);
@@ -100,8 +110,9 @@ function select(id, remember = true) {
   menu.value = id;
   $("#back").disabled = !trail.length;
   $("#reset").disabled = id === "map" && !trail.length;
-  $("#node-title").textContent = nodes[id][0];
-  $("#node-text").textContent = nodes[id][3];
+  const [, , , caption, description] = nodes[id];
+  $("#node-caption").textContent = caption;
+  $("#node-text").textContent = description;
   $("#center").replaceChildren(card(id));
   for (const left of [true, false]) {
     const col = $(left ? "#upstream" : "#downstream");
@@ -110,7 +121,7 @@ function select(id, remember = true) {
     if (!list.length) {
       const no = document.createElement("span");
       no.className = "empty";
-      no.textContent = left ? "从这里开始" : "到此结束";
+      no.textContent = left ? "从这里出发" : "已到终点";
       col.append(no);
     }
   }
@@ -206,7 +217,7 @@ function replay(rule) {
   });
   $("#ledger").replaceChildren(...rows);
   $("#total").textContent = `入库 ${units} 件`;
-  $("#balance").textContent = ["漏记 R18", "与签收数量一致", "重复记入 R17"][
+  $("#balance").textContent = ["漏了 R18", "不多不少，正好！", "R17 算了两回"][
     units - 1
   ];
   $("#balance").classList.toggle("good", units === 2);
@@ -449,7 +460,9 @@ document.querySelectorAll("[data-copy]").forEach((btn) => {
       }
       const toast = $(".toast");
       toast.textContent =
-        btn.dataset.copy === "repo" ? "已复制仓库地址" : "已复制安装和启动命令";
+        btn.dataset.copy === "repo"
+          ? "仓库地址已复制"
+          : "命令已复制，请粘贴到终端";
       toast.hidden = false;
       clearTimeout(timer);
       timer = setTimeout(() => (toast.hidden = true), 2000);

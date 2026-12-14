@@ -123,6 +123,7 @@ p {
   letter-spacing: -0.85px;
 }
 .bar nav {
+  white-space: nowrap;
   margin-left: auto;
   margin-right: 24px;
   gap: 28px;
@@ -997,9 +998,11 @@ details p a,
   color: #c2bcff;
 }
 .terminal pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   margin: 0;
   overflow: auto;
-  font: 15px/2.15 var(--mono);
+  font: clamp(13px, 1.39vw, 15px)/2.15 var(--mono);
   padding: 20px 24px;
 }
 .install-grid .after {
@@ -1215,7 +1218,7 @@ textarea {
     margin-top: 16px;
   }
 }
-@media (max-width: 680px) {
+@media (max-width: 740px) {
   :root {
     --header: 55px;
   }
@@ -1254,6 +1257,8 @@ textarea {
   .bar nav a {
     padding: 9px 0;
   }
+}
+@media (max-width: 680px) {
   .top {
     padding-block: 37px 54px;
     gap: clamp(109px, 23vw, 136px);
@@ -1409,6 +1414,7 @@ textarea {
   }
   .terminal pre {
     padding: 14px;
+    font-size: clamp(11px, 2.8vw, 12px);
   }
   footer .row {
     flex-wrap: wrap;

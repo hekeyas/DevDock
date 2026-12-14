@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>DevDock · 功能图谱与本地 Git 工作台</title>
+    <title>DevDock · 从源码到图谱，一气呵成</title>
     <meta
       name="description"
-      content="DevDock 从仓库源码生成一张可编辑的功能图谱。点选一个功能，查看它与其他功能的关系，跳到相关代码，或将图谱分享给 README 读者。"
+      content="DevDock 读源码，画图谱。点开一个功能，看清上下游，找到相关代码。图谱能改、能存，也能放进 README。"
     />
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href="./mark.svg" type="image/svg+xml" />
@@ -20,8 +20,8 @@
           ><img src="./mark.svg" width="32" height="32" alt="" />DevDock</a
         >
         <nav aria-label="站点导航">
-          <a href="#play">功能图谱</a><a href="#highlights">亮点</a
-          ><a href="#features">使用示例</a><a href="#install">本地安装</a
+          <a href="#play">功能图谱</a><a href="#highlights">功能亮点</a
+          ><a href="#features">排查案例</a><a href="#install">本地安装</a
           ><a href="#faq">常见问题</a>
         </nav>
         <button id="motion" aria-label="滚动动效" aria-pressed="true" hidden>
@@ -74,7 +74,7 @@
                 ></span>
               </h1>
               <p>
-                牵一发，动几处？<br />点开一个功能，看它依赖谁，谁又依赖它。
+                牵一发，动几处？<br />点开一个功能，看它靠谁，谁又离不开它。
               </p>
               <div class="actions">
                 <a class="btn primary" href="#install"
@@ -86,7 +86,7 @@
                     <use href="./icons.svg#ArrowRight" /></svg
                 ></a>
                 <a class="watch" href="#features"
-                  >看排查示例
+                  >看排查案例
                   <svg class="icon" aria-hidden="true">
                     <use href="./icons.svg#ChevronDown" /></svg
                 ></a>
@@ -159,7 +159,7 @@
                 </div>
                 <div class="canvas">
                   <div class="mapbar">
-                    <span>点击两侧功能，切换图谱中心</span
+                    <span>点两侧卡片，换个主角</span
                     ><button id="back" disabled>
                       <svg class="icon" aria-hidden="true">
                         <use href="./icons.svg#ArrowLeft" />
@@ -181,20 +181,18 @@
                       aria-label="下游功能"
                     ></div>
                   </div>
-                  <noscript>请启用 JavaScript 体验功能切换。</noscript>
+                  <noscript>启用 JavaScript 后，就能点开图谱。</noscript>
                 </div>
                 <div class="description">
                   <div>
-                    <strong id="node-title">项目脉络图</strong>
-                    <span id="node-text"
-                      >左侧是前一步用到的功能，右侧是接下来可以做的事。</span
-                    >
+                    <strong id="node-caption">有图有据，心里有数</strong>
+                    <span id="node-text">左看来源，右看去向。</span>
                   </div>
-                  <label class="switcher" title="切换中心功能"
+                  <label class="switcher" title="选择图谱中心"
                     >切换功能
                     <svg class="icon" aria-hidden="true">
                       <use href="./icons.svg#ChevronDown" /></svg
-                    ><select id="nodes" aria-label="切换中心功能"></select
+                    ><select id="nodes" aria-label="选择图谱中心"></select
                   ></label>
                 </div>
               </div>
@@ -264,10 +262,10 @@
       <section id="features">
         <div class="stage">
           <div class="wrap section">
-            <div class="label">01 <i></i> 使用示例 · 订单与库存</div>
-            <h2>退了两件，<span>入库三件？</span></h2>
+            <div class="label">01 <i></i> 排查案例 · 退货入库</div>
+            <h2>两件衬衫，<span>三次入库？</span></h2>
             <p class="scenario">
-              同一笔订单里的两件衬衫，顾客分两次寄回。仓库签收了两件，系统却多记了一件。
+              一笔订单，两件衬衫，分两次退回。仓库没见过第三件，系统却说见过。
             </p>
             <div class="tour">
               <div class="steps" role="group" aria-label="排查退货入库异常">
@@ -279,10 +277,10 @@
                   >
                     <svg class="icon" aria-hidden="true">
                       <use href="./icons.svg#Workflow" /></svg
-                    >梳理流程
+                    >看流程
                   </button>
                   <p>
-                    从「退货签收」沿图谱往下走。仓库每收一件，就发一条消息，库存服务收到后才记账。
+                    仓库收货，消息跑腿，库存服务记账。顺着图看，谁多跑了一趟？
                   </p>
                 </div>
                 <div class="step">
@@ -293,11 +291,9 @@
                   >
                     <svg class="icon" aria-hidden="true">
                       <use href="./icons.svg#History" /></svg
-                    >核对流水
+                    >翻账本
                   </button>
-                  <p>
-                    第一件已经入账，确认消息却丢了。队列重发了同一条退货明细，库存服务又加了一件。
-                  </p>
+                  <p>第一件已入账，回执却丢了。队列又发一遍，库存又加一件。</p>
                 </div>
                 <div class="step">
                   <button
@@ -307,10 +303,10 @@
                   >
                     <svg class="icon" aria-hidden="true">
                       <use href="./icons.svg#Sync" /></svg
-                    >重放消息
+                    >试规则
                   </button>
                   <p>
-                    按订单号去重，第二次退货也会被拦下。换成退货明细号，试试哪一笔会被跳过。
+                    按订单号去重，第二次退货也被拦了。换成明细号，再算一遍。
                   </p>
                 </div>
                 <div class="step">
@@ -321,11 +317,11 @@
                   >
                     <svg class="icon" aria-hidden="true">
                       <use href="./icons.svg#CodeReview" /></svg
-                    >审阅补丁
+                    >审补丁
                   </button>
                   <p>
-                    让项目 Agent
-                    起草补丁。核对明细号的唯一约束，再确认记流水和加库存会一起提交或回滚。
+                    AI
+                    写补丁，你查两点。明细号是否唯一？记账和加库存能否一起回滚？
                   </p>
                 </div>
               </div>
@@ -345,22 +341,22 @@
                   </div>
                   <div id="repo" class="screen">
                     <div class="line">
-                      <b>退货入库</b><span>功能图谱 · 源码依据</span>
+                      <b>从签收到入账</b><span>图谱 · 源码位置</span>
                     </div>
                     <div class="chain">
-                      <p><b>仓库签收退货</b><code>returns.py · 42</code></p>
-                      <p><b>发布入库消息</b><code>events.py · 18</code></p>
-                      <p><b>增加可售库存</b><code>stock.py · 73</code></p>
+                      <p><b>签收退货</b><code>returns.py · 42</code></p>
+                      <p><b>发送入库消息</b><code>events.py · 18</code></p>
+                      <p><b>更新可售库存</b><code>stock.py · 73</code></p>
                     </div>
                     <p class="meta">
                       <svg class="icon" aria-hidden="true">
                         <use href="./icons.svg#FileCode" /></svg
-                      >库存服务每收到一条消息就加一次库存。
+                      >一条消息加一件。同一条来两遍呢？
                     </p>
                   </div>
                   <div id="trace" class="screen" hidden>
                     <div class="line">
-                      <b>订单 #8042</b><span>库存流水 · 同一款衬衫</span>
+                      <b>订单 #8042</b><span>衬衫 · 入库流水</span>
                     </div>
                     <div class="chain receipts">
                       <p>
@@ -379,7 +375,7 @@
                     <p class="meta">
                       <svg class="icon" aria-hidden="true">
                         <use href="./icons.svg#History" /></svg
-                      >签收 2 件，入账 3 件。R17 出现了两次。
+                      >多出来的那件，藏在第二条 R17 里。
                     </p>
                   </div>
                   <div id="replay" class="screen" hidden>
@@ -405,7 +401,7 @@
                   </div>
                   <div id="diff" class="screen" hidden>
                     <div class="line">
-                      <b>stock.py</b><span>建议改动 · 待确认</span>
+                      <b>stock.py</b><span>AI 补丁 · 待确认</span>
                     </div>
                     <pre
                       class="diff"
@@ -413,18 +409,18 @@
                     <p class="meta">
                       <svg class="icon" aria-hidden="true">
                         <use href="./icons.svg#FileDiff" /></svg
-                      >仅在首次写入明细时增加库存，提交后再确认消息。
+                      >同一明细只记一次。事务提交后，再发回执。
                     </p>
                   </div>
                 </div>
               </div>
             </div>
             <p class="hint">
-              案例使用模拟流水与简化代码。<a
+              模拟流水，代码已简化。<a
                 href="https://github.com/hekeyas/DevDock#项目脉络图"
                 target="_blank"
                 rel="noreferrer"
-                >了解如何生成自己的图谱</a
+                >给自己的项目画张图</a
               >
             </p>
           </div>
@@ -434,17 +430,14 @@
         <div class="wrap section install-grid">
           <div>
             <div class="label">02 <i></i> 本地安装</div>
-            <h2>启动 DevDock</h2>
-            <p>
-              在 macOS 或 Linux
-              上备好这些工具，然后打开终端，依次运行安装和启动命令。
-            </p>
+            <h2>四行命令，开工有谱。</h2>
+            <p>在 macOS 或 Linux 上备齐工具，打开终端。</p>
             <ul class="requirements">
               <li>
                 <svg class="icon" aria-hidden="true">
                   <use href="./icons.svg#Check" />
                 </svg>
-                Git、GitHub CLI、Make
+                Git、GitHub CLI、Make、Bash
               </li>
               <li>
                 <svg class="icon" aria-hidden="true">
@@ -462,7 +455,7 @@
                 <svg class="icon" aria-hidden="true">
                   <use href="./icons.svg#Check" />
                 </svg>
-                PostgreSQL 16 命令行工具
+                PostgreSQL 16 服务端及命令行工具
               </li>
             </ul>
             <a
@@ -470,7 +463,7 @@
               href="https://github.com/hekeyas/DevDock#readme"
               target="_blank"
               rel="noreferrer"
-              >查看完整安装说明
+              >查看安装详解
               <svg class="icon" aria-hidden="true">
                 <use href="./icons.svg#ArrowUpRight" /></svg
             ></a>
@@ -495,9 +488,9 @@ make install
 make dev</code></pre>
             </div>
             <p class="after">
-              首次安装会下载内置编辑器。启动后，在浏览器中打开
-              <code>http://localhost:3100</code>。回到终端按 <kbd>Ctrl</kbd> +
-              <kbd>C</kbd> 即可停止服务。
+              首次安装会下载编辑器，正好伸个懒腰。启动后打开
+              <code>http://localhost:3100</code>。在终端按 <kbd>Ctrl</kbd> +
+              <kbd>C</kbd> 停止服务。
             </p>
           </div>
         </div>
@@ -506,65 +499,61 @@ make dev</code></pre>
       <section class="wrap section faq" id="faq">
         <div>
           <div class="label">03 <i></i> 常见问题</div>
-          <h2>关于 DevDock</h2>
+          <h2>问个明白，再敲回车。</h2>
         </div>
         <div>
           <details>
-            <summary>能直接打开电脑上的项目吗？</summary>
+            <summary>仓库就在本机，还要再克隆一遍？</summary>
             <p>
-              可以。在「导入仓库」中选择已有的 Git 仓库或 Git
-              worktree，无需重新克隆。保存文件或应用补丁时，改动会写入你选中的目录。
+              不用。点「导入仓库」，选本地 Git 仓库或
+              worktree。保存文件、应用补丁都会写入原目录。
             </p>
           </details>
           <details>
-            <summary>在 GitHub README 里也能点开功能吗？</summary>
+            <summary>图谱放进 README，还能点吗？</summary>
             <p>
-              可以。选择「嵌入
-              README」，把导出的导航粘贴到项目说明里。读者点击功能名，就能跳到对应的关系卡。想像本页一样原地切换图谱中心，可以导出交互网页，再从
-              README 链接过去。<a
+              能。用「嵌入
+              README」导出导航，读者点功能名就能跳到关系卡。想原地切换图谱中心？发布交互网页，再把链接放进
+              README。<a
                 href="https://github.com/hekeyas/DevDock#在-github-readme-中展示"
                 target="_blank"
                 rel="noreferrer"
-                >查看导出示例</a
+                >看导出示例</a
               >
             </p>
           </details>
           <details>
-            <summary>如何启用项目 Agent？</summary>
+            <summary>画图谱、问 Agent，先配什么？</summary>
             <p>
-              先按
-              <a
+              照着<a
                 href="https://github.com/hekeyas/DevDock#设置"
                 rel="noreferrer"
                 target="_blank"
-                >仓库配置说明</a
+                >配置指南</a
               >
-              准备 DeerFlow 运行环境。默认使用本机已登录的 Codex
-              CLI，也可以在设置中选择其他模型服务。
+              装好 DeerFlow。默认用本机已登录的 Codex CLI。想换模型？去「Agent
+              配置」。
             </p>
           </details>
           <details>
-            <summary>使用 AI 时，代码会离开我的电脑吗？</summary>
+            <summary>工作台在本地，源码也留在本地吗？</summary>
             <p>
-              使用远程模型时，Agent
-              会把回答问题所需的源码片段发送给你选择的模型服务。处理私有项目之前，请先确认团队允许向该服务发送哪些代码。
+              用远程模型画图或提问时，相关源码会发给所选服务。分析小项目时，可能发出索引内的全部非空行。私有仓库请先确认团队允许发送的范围。
             </p>
           </details>
           <details>
-            <summary>需要自己创建数据库吗？</summary>
+            <summary>数据库也要我来建？</summary>
             <p>
-              默认由 <code>make dev</code> 在项目的
-              <code>.local</code> 目录中创建并管理数据库。要使用已有的
-              PostgreSQL，请在启动前设置 <code>DATABASE_URL</code>，指向为
-              DevDock 单独准备的数据库。
+              默认不用。<code>make dev</code> 会在
+              <code>.local</code> 里建库。自备 PostgreSQL？启动前把
+              <code>DATABASE_URL</code> 指向 DevDock 专用数据库。
             </p>
           </details>
           <details>
-            <summary>在这个页面试用图谱，会读取我的仓库吗？</summary>
+            <summary>试用官网图谱，会读取我的仓库吗？</summary>
             <p>
-              不会。这里的图谱用 DevDock
-              自身的功能做演示，无需登录或上传代码。要查看你自己的项目，请在本地启动
-              DevDock，再导入仓库。
+              不会。DevDock
+              在这里拿自己举例。想看你的项目？在本机启动工作台，导入仓库就行。
             </p>
           </details>
         </div>
@@ -586,7 +575,7 @@ make dev</code></pre>
     </footer>
     <div role="status" class="toast" hidden></div>
     <dialog id="manual">
-      <p>选中并复制以下内容</p>
+      <p>自动复制没成功，请手动复制。</p>
       <textarea readonly aria-label="待复制内容"></textarea
       ><button class="btn" type="button">关闭</button>
     </dialog>
