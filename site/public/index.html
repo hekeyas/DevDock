@@ -8,7 +8,7 @@
       name="description"
       content="DevDock 从仓库源码生成一张可编辑的功能图谱。点选一个功能，查看它与其他功能的关系，跳到相关代码，或将图谱分享给 README 读者。"
     />
-    <meta name="theme-color" content="#fafaff" />
+    <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href="./mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./site.css" />
     <script src="./site.js" defer></script>
@@ -20,9 +20,16 @@
           ><img src="./mark.svg" width="32" height="32" alt="" />DevDock</a
         >
         <nav aria-label="站点导航">
-          <a href="#play">功能图谱</a><a href="#features">使用示例</a
-          ><a href="#install">本地安装</a><a href="#faq">常见问题</a>
+          <a href="#play">功能图谱</a><a href="#highlights">亮点</a
+          ><a href="#features">使用示例</a><a href="#install">本地安装</a
+          ><a href="#faq">常见问题</a>
         </nav>
+        <button id="motion" aria-label="滚动动效" aria-pressed="true" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path class="pause" d="M5 4h3.5v12H5zm6.5 0H15v12h-3.5z" />
+            <path class="play" d="M5.5 3 17 10 5.5 17z" />
+          </svg>
+        </button>
         <a
           class="btn github"
           href="https://github.com/hekeyas/DevDock"
@@ -45,237 +52,384 @@
     </header>
     <main>
       <section class="hero" id="play">
-        <div class="wrap top">
-          <div class="intro">
-            <div class="eyebrow"><span></span>功能图谱与本地 Git 工作台</div>
-            <h1>改一个功能，<br />会影响<span>什么？</span></h1>
-            <p>
-              DevDock 从源码生成一张可编辑的功能图谱。<span
-                >点选一个功能，沿着关联找到相关流程和代码。</span
-              >
-            </p>
-            <div class="actions">
-              <a class="btn primary" href="#install"
-                ><svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#Terminal" />
-                </svg>
-                安装指南
+        <div class="stage">
+          <div class="wrap top">
+            <div class="intro">
+              <div class="eyebrow"><span></span>功能图谱与本地 Git 工作台</div>
+              <h1>
+                从源码到图谱，<br /><span
+                  >一气呵成。<svg
+                    aria-hidden="true"
+                    viewBox="0 0 210 19"
+                    preserveAspectRatio="none"
+                  >
+                    <path
+                      d="M5 15 Q77 -1 204 6 Q105 7 65 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    /></svg
+                ></span>
+              </h1>
+              <p>
+                牵一发，动几处？<br />点开一个功能，看它依赖谁，谁又依赖它。
+              </p>
+              <div class="actions">
+                <a class="btn primary" href="#install"
+                  ><svg class="icon" aria-hidden="true">
+                    <use href="./icons.svg#Terminal" />
+                  </svg>
+                  安装指南
+                  <svg class="icon" aria-hidden="true">
+                    <use href="./icons.svg#ArrowRight" /></svg
+                ></a>
+                <a class="watch" href="#features"
+                  >看排查示例
+                  <svg class="icon" aria-hidden="true">
+                    <use href="./icons.svg#ChevronDown" /></svg
+                ></a>
+              </div>
+              <div class="repo-url">
                 <svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#ArrowRight" /></svg
-              ></a>
-              <a
-                class="btn"
-                href="https://github.com/hekeyas/DevDock"
-                target="_blank"
-                rel="noreferrer"
-                ><svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#MarkGithub" />
-                </svg>
-                查看源码</a
-              >
-            </div>
-            <div class="repo-url">
-              <svg class="icon" aria-hidden="true">
-                <use href="./icons.svg#Repo" />
-              </svg>
-              <a
-                href="https://github.com/hekeyas/DevDock"
-                target="_blank"
-                rel="noreferrer"
-                >github.com/hekeyas/DevDock</a
-              >
-              <button
-                aria-label="复制仓库地址"
-                title="复制仓库地址"
-                data-copy="repo"
-              >
-                <svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#Copy" />
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <div class="window" id="graph">
-            <div class="titlebar">
-              <div class="dots" aria-hidden="true"><b></b><b></b><b></b></div>
-              <span
-                ><svg class="icon" aria-hidden="true">
                   <use href="./icons.svg#Repo" />
                 </svg>
-                DevDock
-                <svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#ChevronRight" />
-                </svg>
-                功能图谱示例</span
-              >
-              <button id="reset" title="回到项目脉络图" aria-label="重置图谱">
-                <svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#Sync" />
-                </svg>
-              </button>
-            </div>
-            <div class="canvas">
-              <div class="mapbar">
-                <span>点击两侧功能，切换图谱中心</span
-                ><button id="back" disabled>
+                <a
+                  href="https://github.com/hekeyas/DevDock"
+                  target="_blank"
+                  rel="noreferrer"
+                  >github.com/hekeyas/DevDock</a
+                >
+                <button
+                  aria-label="复制仓库地址"
+                  title="复制仓库地址"
+                  data-copy="repo"
+                >
                   <svg class="icon" aria-hidden="true">
-                    <use href="./icons.svg#ArrowLeft" />
+                    <use href="./icons.svg#Copy" />
                   </svg>
-                  上一步
                 </button>
               </div>
-              <div class="chart">
-                <svg class="lines" aria-hidden="true"></svg>
-                <div class="column" id="upstream" aria-label="上游功能"></div>
-                <div id="center" aria-live="polite"></div>
-                <div class="column" id="downstream" aria-label="下游功能"></div>
-              </div>
-              <noscript>请启用 JavaScript 体验功能切换。</noscript>
             </div>
-            <div class="description">
-              <div>
-                <strong id="node-title">项目脉络图</strong>
-                <span id="node-text"
-                  >左侧是前一步用到的功能，右侧是接下来可以做的事。</span
-                >
+
+            <div class="deck">
+              <div class="sheet sun" aria-hidden="true">
+                <span>
+                  <svg class="icon"><use href="./icons.svg#Repo" /></svg>
+                  DevDock
+                </span>
               </div>
-              <label class="switcher" title="切换中心功能"
-                >切换功能
-                <svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#ChevronDown" /></svg
-                ><select id="nodes" aria-label="切换中心功能"></select
-              ></label>
+              <div class="sheet rose" aria-hidden="true">
+                <span>
+                  <svg class="icon"><use href="./icons.svg#FileCode" /></svg>
+                  stock.py
+                </span>
+              </div>
+              <div class="sheet ocean" aria-hidden="true">
+                <span>
+                  <svg class="icon"><use href="./icons.svg#GitBranch" /></svg>
+                  main
+                </span>
+              </div>
+              <div class="window" id="graph">
+                <div class="titlebar">
+                  <div class="dots" aria-hidden="true">
+                    <b></b><b></b><b></b>
+                  </div>
+                  <span
+                    ><svg class="icon" aria-hidden="true">
+                      <use href="./icons.svg#Repo" />
+                    </svg>
+                    DevDock
+                    <svg class="icon" aria-hidden="true">
+                      <use href="./icons.svg#ChevronRight" />
+                    </svg>
+                    功能图谱示例</span
+                  >
+                  <button
+                    id="reset"
+                    title="回到项目脉络图"
+                    aria-label="重置图谱"
+                  >
+                    <svg class="icon" aria-hidden="true">
+                      <use href="./icons.svg#Sync" />
+                    </svg>
+                  </button>
+                </div>
+                <div class="canvas">
+                  <div class="mapbar">
+                    <span>点击两侧功能，切换图谱中心</span
+                    ><button id="back" disabled>
+                      <svg class="icon" aria-hidden="true">
+                        <use href="./icons.svg#ArrowLeft" />
+                      </svg>
+                      上一步
+                    </button>
+                  </div>
+                  <div class="chart">
+                    <svg class="lines" aria-hidden="true"></svg>
+                    <div
+                      class="column"
+                      id="upstream"
+                      aria-label="上游功能"
+                    ></div>
+                    <div id="center" aria-live="polite"></div>
+                    <div
+                      class="column"
+                      id="downstream"
+                      aria-label="下游功能"
+                    ></div>
+                  </div>
+                  <noscript>请启用 JavaScript 体验功能切换。</noscript>
+                </div>
+                <div class="description">
+                  <div>
+                    <strong id="node-title">项目脉络图</strong>
+                    <span id="node-text"
+                      >左侧是前一步用到的功能，右侧是接下来可以做的事。</span
+                    >
+                  </div>
+                  <label class="switcher" title="切换中心功能"
+                    >切换功能
+                    <svg class="icon" aria-hidden="true">
+                      <use href="./icons.svg#ChevronDown" /></svg
+                    ><select id="nodes" aria-label="切换中心功能"></select
+                  ></label>
+                </div>
+              </div>
             </div>
           </div>
+          <a class="scroll-cue" href="#highlights" aria-label="向下查看功能亮点"
+            ><svg class="icon" aria-hidden="true">
+              <use href="./icons.svg#ChevronDown" /></svg
+          ></a>
         </div>
       </section>
 
-      <section class="wrap section" id="features">
-        <div class="label">01 <i></i> 使用示例</div>
-        <h2>为什么搜不到这条笔记？</h2>
-        <p class="scenario">
-          明明有一条叫「周报」的笔记，复制标题去搜索却没有结果。跟着下面三步，看看问题出在哪儿。
-        </p>
-        <div class="tour">
-          <div class="steps" aria-label="功能演示">
-            <button data-view="repo" aria-pressed="true">
-              <svg class="icon" aria-hidden="true">
-                <use href="./icons.svg#RepoClone" /></svg
-              ><span
-                ><b>打开笔记项目</b
-                ><small
-                  >查看新增搜索功能的那次提交，找到笔记列表和搜索接口所在的文件。</small
-                ></span
-              >
-            </button>
-            <button data-view="trace" aria-pressed="false">
-              <svg class="icon" aria-hidden="true">
-                <use href="./icons.svg#Workflow" /></svg
-              ><span
-                ><b>跟着搜索请求查原因</b
-                ><small
-                  >从输入框追到后端接口，发现复制时多带的一个空格也参与了标题匹配。</small
-                ></span
-              >
-            </button>
-            <button data-view="diff" aria-pressed="false">
-              <svg class="icon" aria-hidden="true">
-                <use href="./icons.svg#CodeReview" /></svg
-              ><span
-                ><b>审阅 AI 建议的改动</b
-                ><small
-                  >请项目 Agent
-                  在搜索前去掉首尾空格。对照修改前后的代码，确认后再写入本地文件。</small
-                ></span
-              >
-            </button>
+      <section id="highlights" aria-label="功能亮点">
+        <div class="stage">
+          <div class="closeup" aria-hidden="true">
+            <div class="pane sun">
+              <svg><use href="./icons.svg#Repo" /></svg>
+            </div>
+            <div class="pane rose">
+              <svg><use href="./icons.svg#FileCode" /></svg>
+            </div>
+            <div class="pane ocean">
+              <svg><use href="./icons.svg#GitBranch" /></svg>
+            </div>
+            <div class="pane iris">
+              <svg><use href="./icons.svg#Workflow" /></svg>
+            </div>
           </div>
-          <div class="mock" aria-live="polite">
-            <div class="mock-head">
-              <svg class="icon" aria-hidden="true">
-                <use href="./icons.svg#Repo" />
-              </svg>
-              <b>demo / notes</b
-              ><span
-                ><svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#GitBranch" />
-                </svg>
-                main</span
+          <div class="phrases">
+            <p>千丝万缕，汇成一图。</p>
+            <p>按图索骥，找到那一行代码。</p>
+            <p>再添几笔，补全来龙去脉。</p>
+            <p>写进 README，开卷有图。</p>
+          </div>
+          <svg
+            class="wipe"
+            aria-hidden="true"
+            viewBox="0 0 1000 1000"
+            preserveAspectRatio="none"
+          >
+            <mask
+              id="reveal"
+              maskUnits="userSpaceOnUse"
+              x="0"
+              y="0"
+              width="1000"
+              height="1000"
+            >
+              <rect width="1000" height="1000" fill="white" />
+              <path
+                id="brush"
+                fill="none"
+                stroke="black"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="209"
+                pathLength="1"
+                stroke-dasharray="1 1"
+                stroke-dashoffset="1"
+                d="M1125 -40 Q925 4 415 239 Q745 82 904 30 Q694 126 152 341 L645 -44 L-6 211 L225 -26 L-56 53 L30 438 Q423 278 980 85 L97 633 Q604 385 1053 241 L-12 903 Q662 553 1025 461 L186 1018 L1029 653 L465 1046 L1027 865 L836 1014 L1150 990"
+              />
+            </mask>
+            <rect width="1000" height="1000" fill="white" mask="url(#reveal)" />
+          </svg>
+        </div>
+      </section>
+      <section id="features">
+        <div class="stage">
+          <div class="wrap section">
+            <div class="label">01 <i></i> 使用示例 · 订单与库存</div>
+            <h2>退了两件，<span>入库三件？</span></h2>
+            <p class="scenario">
+              同一笔订单里的两件衬衫，顾客分两次寄回。仓库签收了两件，系统却多记了一件。
+            </p>
+            <div class="tour">
+              <div class="steps" role="group" aria-label="排查退货入库异常">
+                <div class="step">
+                  <button
+                    data-view="repo"
+                    aria-pressed="true"
+                    aria-controls="repo"
+                  >
+                    <svg class="icon" aria-hidden="true">
+                      <use href="./icons.svg#Workflow" /></svg
+                    >梳理流程
+                  </button>
+                  <p>
+                    从「退货签收」沿图谱往下走。仓库每收一件，就发一条消息，库存服务收到后才记账。
+                  </p>
+                </div>
+                <div class="step">
+                  <button
+                    data-view="trace"
+                    aria-pressed="false"
+                    aria-controls="trace"
+                  >
+                    <svg class="icon" aria-hidden="true">
+                      <use href="./icons.svg#History" /></svg
+                    >核对流水
+                  </button>
+                  <p>
+                    第一件已经入账，确认消息却丢了。队列重发了同一条退货明细，库存服务又加了一件。
+                  </p>
+                </div>
+                <div class="step">
+                  <button
+                    data-view="replay"
+                    aria-pressed="false"
+                    aria-controls="replay"
+                  >
+                    <svg class="icon" aria-hidden="true">
+                      <use href="./icons.svg#Sync" /></svg
+                    >重放消息
+                  </button>
+                  <p>
+                    按订单号去重，第二次退货也会被拦下。换成退货明细号，试试哪一笔会被跳过。
+                  </p>
+                </div>
+                <div class="step">
+                  <button
+                    data-view="diff"
+                    aria-pressed="false"
+                    aria-controls="diff"
+                  >
+                    <svg class="icon" aria-hidden="true">
+                      <use href="./icons.svg#CodeReview" /></svg
+                    >审阅补丁
+                  </button>
+                  <p>
+                    让项目 Agent
+                    起草补丁。核对明细号的唯一约束，再确认记流水和加库存会一起提交或回滚。
+                  </p>
+                </div>
+              </div>
+              <div class="sample">
+                <div class="mock" aria-live="polite">
+                  <div class="mock-head">
+                    <svg class="icon" aria-hidden="true">
+                      <use href="./icons.svg#Repo" />
+                    </svg>
+                    <b>demo / returns</b>
+                    <span
+                      ><svg class="icon" aria-hidden="true">
+                        <use href="./icons.svg#GitBranch" />
+                      </svg>
+                      main</span
+                    >
+                  </div>
+                  <div id="repo" class="screen">
+                    <div class="line">
+                      <b>退货入库</b><span>功能图谱 · 源码依据</span>
+                    </div>
+                    <div class="chain">
+                      <p><b>仓库签收退货</b><code>returns.py · 42</code></p>
+                      <p><b>发布入库消息</b><code>events.py · 18</code></p>
+                      <p><b>增加可售库存</b><code>stock.py · 73</code></p>
+                    </div>
+                    <p class="meta">
+                      <svg class="icon" aria-hidden="true">
+                        <use href="./icons.svg#FileCode" /></svg
+                      >库存服务每收到一条消息就加一次库存。
+                    </p>
+                  </div>
+                  <div id="trace" class="screen" hidden>
+                    <div class="line">
+                      <b>订单 #8042</b><span>库存流水 · 同一款衬衫</span>
+                    </div>
+                    <div class="chain receipts">
+                      <p>
+                        <code>10:02</code><b>明细 R17</b><span>首次入账</span
+                        ><strong>+1</strong>
+                      </p>
+                      <p>
+                        <code>10:03</code><b>明细 R17</b><mark>重复投递</mark
+                        ><strong>+1</strong>
+                      </p>
+                      <p>
+                        <code>15:26</code><b>明细 R18</b><span>第二次退货</span
+                        ><strong>+1</strong>
+                      </p>
+                    </div>
+                    <p class="meta">
+                      <svg class="icon" aria-hidden="true">
+                        <use href="./icons.svg#History" /></svg
+                      >签收 2 件，入账 3 件。R17 出现了两次。
+                    </p>
+                  </div>
+                  <div id="replay" class="screen" hidden>
+                    <div
+                      class="rules"
+                      role="group"
+                      aria-label="选择入库去重规则"
+                    >
+                      <button data-rule="none" aria-pressed="false">
+                        不去重
+                      </button>
+                      <button data-rule="order" aria-pressed="true">
+                        按订单号
+                      </button>
+                      <button data-rule="line" aria-pressed="false">
+                        按明细号
+                      </button>
+                    </div>
+                    <div id="ledger" class="chain receipts"></div>
+                    <div class="line">
+                      <b id="total"></b><span id="balance"></span>
+                    </div>
+                  </div>
+                  <div id="diff" class="screen" hidden>
+                    <div class="line">
+                      <b>stock.py</b><span>建议改动 · 待确认</span>
+                    </div>
+                    <pre
+                      class="diff"
+                    ><del>- add_stock(sku, qty)</del><ins>+ with transaction():</ins><ins>+   if record_once(<mark>line.id</mark>):</ins><ins>+     add_stock(sku, qty)</ins><span>  message.ack()</span></pre>
+                    <p class="meta">
+                      <svg class="icon" aria-hidden="true">
+                        <use href="./icons.svg#FileDiff" /></svg
+                      >仅在首次写入明细时增加库存，提交后再确认消息。
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="hint">
+              案例使用模拟流水与简化代码。<a
+                href="https://github.com/hekeyas/DevDock#项目脉络图"
+                target="_blank"
+                rel="noreferrer"
+                >了解如何生成自己的图谱</a
               >
-            </div>
-            <div id="repo" class="screen">
-              <div class="line">
-                <b>本地仓库</b><span class="good">已就绪</span>
-              </div>
-              <div class="filelist">
-                <p>
-                  <svg class="icon" aria-hidden="true">
-                    <use href="./icons.svg#FileCode" />
-                  </svg>
-                  frontend/src/Notes.tsx <span>笔记列表</span>
-                </p>
-                <p>
-                  <svg class="icon" aria-hidden="true">
-                    <use href="./icons.svg#FileCode" />
-                  </svg>
-                  backend/routes/notes.py <span>笔记接口</span>
-                </p>
-                <p>
-                  <svg class="icon" aria-hidden="true">
-                    <use href="./icons.svg#Book" />
-                  </svg>
-                  README.md <span>项目说明</span>
-                </p>
-              </div>
-              <p class="meta">
-                <svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#History" />
-                </svg>
-                最近提交　支持按标题搜索笔记
-              </p>
-            </div>
-            <div id="trace" class="screen" hidden>
-              <div class="line">
-                <b>搜索「周报 」</b><span>末尾多了一个空格</span>
-              </div>
-              <div class="chain">
-                <p><b>读取搜索框内容</b><code>Notes.tsx · 24</code></p>
-                <p><b>原样发送关键词</b><code>q=周报%20</code></p>
-                <p><b>未匹配到「周报」</b><code>notes.py · 31</code></p>
-              </div>
-            </div>
-            <div id="diff" class="screen" hidden>
-              <div class="line"><b>在发送请求前去掉首尾空格</b></div>
-              <p class="meta">
-                <svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#FileDiff" />
-                </svg>
-                frontend/src/Notes.tsx
-              </p>
-              <pre
-                class="diff"
-              ><span>  function search(input) {</span><del>-   return getNotes(input)</del><ins>+   return getNotes(input.trim())</ins><span>  }</span></pre>
-              <p class="meta">
-                <svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#Check" />
-                </svg>
-                1 个文件有改动 · 等待你确认
-              </p>
-            </div>
+            </p>
           </div>
         </div>
-        <p class="hint">
-          这里用笔记项目演示一次修改。在本地工作台，你可以编辑和保存自己的功能图谱，再把它放进
-          <a
-            href="https://github.com/hekeyas/DevDock#在-github-readme-中展示"
-            target="_blank"
-            rel="noreferrer"
-            >项目 README</a
-          >。
-        </p>
       </section>
-
       <section id="install" class="setup">
         <div class="wrap section install-grid">
           <div>
@@ -352,7 +506,7 @@ make dev</code></pre>
       <section class="wrap section faq" id="faq">
         <div>
           <div class="label">03 <i></i> 常见问题</div>
-          <h2>仓库、AI 与数据</h2>
+          <h2>关于 DevDock</h2>
         </div>
         <div>
           <details>
@@ -360,6 +514,19 @@ make dev</code></pre>
             <p>
               可以。在「导入仓库」中选择已有的 Git 仓库或 Git
               worktree，无需重新克隆。保存文件或应用补丁时，改动会写入你选中的目录。
+            </p>
+          </details>
+          <details>
+            <summary>在 GitHub README 里也能点开功能吗？</summary>
+            <p>
+              可以。选择「嵌入
+              README」，把导出的导航粘贴到项目说明里。读者点击功能名，就能跳到对应的关系卡。想像本页一样原地切换图谱中心，可以导出交互网页，再从
+              README 链接过去。<a
+                href="https://github.com/hekeyas/DevDock#在-github-readme-中展示"
+                target="_blank"
+                rel="noreferrer"
+                >查看导出示例</a
+              >
             </p>
           </details>
           <details>
