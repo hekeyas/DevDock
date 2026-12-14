@@ -22,7 +22,7 @@ from app.services import (
     source_index,
 )
 from app.services.errors import DesktopError
-from app.services.project_agent import allowed, snapshot
+from app.services.agent_files import allowed, snapshot
 
 EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue"}
 MAP_FILE_LIMIT = 256 * 1024

@@ -2,13 +2,15 @@
 
 from contextlib import contextmanager
 from contextvars import ContextVar
-from threading import Lock
+from secrets import token_hex
+from threading import Event, Lock
 from time import time
 
 from app.services.errors import DesktopError
 
 _current = ContextVar("agent_run", default=None)
 _runs = {}
+_waiting = {}
 _lock = Lock()
 
 
@@ -23,7 +25,60 @@ def note(message):
 def status(key):
     with _lock:
         row = _runs.get(key)
-        return {**row, "events": list(row["events"])} if row else None
+        if not row:
+            return None
+        result = {**row, "events": list(row["events"])}
+        result.pop("_decision", None)
+        return result
+
+
+def plan(steps):
+    row = _current.get()
+    if row is not None:
+        with _lock:
+            row["plan"] = list(steps)
+
+
+def approval(command, directory, timeout):
+    """The model can request a decision but cannot resolve one."""
+    row = _current.get()
+    if row is None:
+        return "deny"
+    token = token_hex(16)
+    ready = Event()
+    with _lock:
+        _waiting[token] = ready
+        row["pending"] = {
+            "id": token,
+            "command": command,
+            "directory": directory,
+            "expires": time() + timeout,
+        }
+    note("等待确认在临时副本中执行命令")
+    try:
+        ready.wait(timeout)
+    finally:
+        with _lock:
+            _waiting.pop(token, None)
+            row.pop("pending", None)
+            choice = row.pop("_decision", "deny")
+    return choice
+
+
+def decide(key, token, choice):
+    with _lock:
+        row = _runs.get(key)
+        pending = row.get("pending") if row else None
+        if (
+            not pending
+            or pending["id"] != token
+            or pending["expires"] < time()
+            or token not in _waiting
+            or "_decision" in row
+        ):
+            raise DesktopError("该命令已处理或已过期。", 409)
+        row["_decision"] = choice
+        _waiting[token].set()
 
 
 @contextmanager

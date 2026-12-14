@@ -2,14 +2,28 @@
 
 import type { GraphTarget } from "./ProjectMap";
 import { usePathname } from "next/navigation";
+import { AgentTaskReport, type TaskContext } from "./AgentTask";
 import { AgentProgress } from "./AgentProgress";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useWorkbench, type AgentPage } from "@/components/WorkbenchContext";
 import type { RepositoryDraft } from "./RepositoryAgent";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { HubotIcon, SyncIcon } from "@primer/octicons-react";
+import {
+  HubotIcon,
+  GitCommitIcon,
+  SyncIcon,
+  ArrowUpIcon,
+  PlusIcon,
+  CommentIcon,
+  HistoryIcon,
+  FileDiffIcon,
+  FileCodeIcon,
+  SparkleFillIcon,
+  BookIcon,
+  ArrowUpRightIcon,
+} from "@primer/octicons-react";
 import {
   desktop,
   sendDesktop,
@@ -25,7 +39,9 @@ import { RepositoryFilterMenu as Menu } from "./RepositoryFilterMenu";
 import { Problem } from "./DockFrame";
 import { MarkdownPreview } from "./ReadmeEditor";
 import s from "./Dock.module.css";
-import g from "./GitWorkspace.module.css";
+import { AgentModel } from "./AgentModel";
+import { AgentDelivery } from "./AgentDelivery";
+import { AgentPreview, type Preview } from "./AgentPreview";
 import a from "./AgentConsole.module.css";
 
 interface Handoff {
@@ -61,11 +77,12 @@ interface Reply {
   proposal?: string | null;
   reports?: string[];
   applied?: boolean;
+  workflow?: "none" | "review" | "test" | "commit" | "push" | "commit_push";
   origin?: { chat: string; position: number };
   remember?: string;
   candidate?: string;
   accepted?: boolean;
-  context?: {
+  context?: TaskContext & {
     page: string;
     recent: number;
     graph?: { label: string; path: string; line: number };
@@ -75,6 +92,7 @@ interface Reply {
     calls?: { tool: string; ok: boolean }[];
     delegation?: {
       repo: string;
+      map?: TaskContext["map"];
       files?: string[];
       calls?: { tool: string; ok: boolean }[];
     };
@@ -119,7 +137,7 @@ function OperationButton({
   const router = useRouter(),
     client = useQueryClient(),
     library = useLibrary();
-  const { openProject } = useWorkbench();
+  const { openProject, revealDocument } = useWorkbench();
   const [dialog, setDialog] = useState<"root" | GitHubRepo | null>(null);
   const remote = op.kind === "clone";
   const run = useMutation({
@@ -127,6 +145,17 @@ function OperationButton({
       await sendDesktop("/agents/check-tool", { page, version, tool: op.kind });
       if (location.pathname !== page)
         throw new Error("页面已经切换，请使用当前页面的操作。");
+      if (
+        ![
+          "project_agent",
+          "handoff_project",
+          "clone_root",
+          "clone",
+          "switch",
+          "pull",
+        ].includes(op.kind)
+      )
+        revealDocument();
       const base = "/checkouts/" + op.id;
       switch (op.kind) {
         case "navigate":
@@ -326,6 +355,7 @@ function OperationButton({
 }
 
 function ProjectChanges({
+  preview,
   id,
   result,
   version,
@@ -334,6 +364,7 @@ function ProjectChanges({
 }: {
   id: number;
   result: Reply;
+  preview: (value: Preview) => void;
   chatId: string;
   position: number;
   version: string;
@@ -363,36 +394,40 @@ function ProjectChanges({
     },
     retry: false,
   });
+  const { revealDocument } = useWorkbench();
   const file = result.changed?.[0] ?? "";
+  const lines = result.patch?.split("\n") ?? [];
+  const added = lines.filter(
+    (line) => line.startsWith("+") && !line.startsWith("+++ "),
+  ).length;
+  const removed = lines.filter(
+    (line) => line.startsWith("-") && !line.startsWith("--- "),
+  ).length;
   return (
     <>
       {result.proposal && (
         <div className={a.proposal}>
-          <details open>
-            <summary>修改预览 · {result.changed?.length} 个文件</summary>
-            <div className={g.patch}>
-              <pre>
-                {result.patch?.split("\n").map((line, i) => (
-                  <code
-                    key={i}
-                    className={
-                      line.startsWith("+")
-                        ? g.added
-                        : line.startsWith("-")
-                          ? g.removed
-                          : undefined
-                    }
-                  >
-                    {line || " "}
-                  </code>
-                ))}
-              </pre>
-            </div>
-          </details>
+          <button
+            type="button"
+            className={a.patch}
+            onClick={() =>
+              preview({
+                kind: "patch",
+                files: result.changed ?? [],
+                patch: result.patch ?? "",
+              })
+            }
+          >
+            <FileDiffIcon size={18} />
+            <span>查看补丁 · {result.changed?.length ?? 0} 个文件</span>
+            <b>+{added}</b>
+            <em>−{removed}</em>
+          </button>
           {result.applied || write.isSuccess ? (
             <div className={a.operation}>
               <span role="status">已应用到工作区</span>
               <Link
+                onNavigate={revealDocument}
                 href={
                   "/local/" + id + "/editor?file=" + encodeURIComponent(file)
                 }
@@ -429,12 +464,14 @@ interface Detail extends Chat {
 }
 
 function ContextDetails({
+  preview,
   result,
   id,
   chat,
   position,
 }: {
   result: Reply;
+  preview: (value: Preview) => void;
   id?: number;
   chat: string;
   position: number;
@@ -452,53 +489,86 @@ function ContextDetails({
       ]),
   });
   const c = result.context;
+  const files = c?.files ?? result.files ?? [];
+  const count = files.length || c?.delegation?.files?.length;
+  function openFile(path: string, line?: number) {
+    return (
+      <button
+        className={a.openFile}
+        type="button"
+        key={path}
+        title={path}
+        onClick={() => preview({ kind: "source", path, line })}
+      >
+        <FileCodeIcon size={15} />
+        <span>
+          {path}
+          {line ? " · L" + line : ""}
+        </span>
+      </button>
+    );
+  }
   return (
     <>
-      {c && (
+      {(c || files.length > 0) && (
         <details className={a.readFiles}>
-          <summary>本次上下文</summary>
-          <p>
-            {c.page} · 最近 {c.recent} 轮对话{c.branch ? " · " + c.branch : ""}{" "}
-            {c.commit?.slice(0, 8)}
-          </p>
-          {c.graph && (
-            <p>
-              图节点 · {c.graph.label}（{c.graph.path}:{c.graph.line}）
-            </p>
+          <summary>
+            本次上下文{count ? " · 已读 " + count + " 个文件" : ""}
+            {c?.calls?.length ? " · " + c.calls.length + " 次调用" : ""}
+          </summary>
+          {id !== undefined && c?.graph && openFile(c.graph.path, c.graph.line)}
+          {files.map((path) =>
+            id === undefined ? <code key={path}>{path}</code> : openFile(path),
           )}
-          {c.calls?.length ? (
-            <p>
-              工具调用 ·{" "}
-              {c.calls
-                .map((call) => call.tool + (call.ok ? "" : "（失败）"))
-                .join(" → ")}
-            </p>
-          ) : null}
-          {c.delegation && (
-            <div>
-              <p>项目调查 · {c.delegation.repo}</p>
-              {c.delegation.calls?.map((call, i) => (
-                <code key={i}>
-                  {call.tool}
-                  {call.ok ? "" : "（失败）"}
-                </code>
+          {c && (
+            <>
+              <p>
+                {c.page} · 最近 {c.recent} 轮对话
+                {c.branch ? " · " + c.branch : ""} {c.commit?.slice(0, 8)}
+              </p>
+              {c.graph && (
+                <p>
+                  图节点 · {c.graph.label}（{c.graph.path}:{c.graph.line}）
+                </p>
+              )}
+              {c.calls?.length ? (
+                <p>
+                  工具调用 ·{" "}
+                  {c.calls
+                    .map((call) => call.tool + (call.ok ? "" : "（失败）"))
+                    .join(" → ")}
+                </p>
+              ) : null}
+              {c.delegation && (
+                <div>
+                  <p>项目调查 · {c.delegation.repo}</p>
+                  {!!c.delegation.map?.tasks.length && (
+                    <p>
+                      相关功能 ·{" "}
+                      {c.delegation.map.tasks.map((t) => t.title).join("、")}
+                    </p>
+                  )}
+                  {c.delegation.calls?.map((call, i) => (
+                    <code key={i}>
+                      {call.tool}
+                      {call.ok ? "" : "（失败）"}
+                    </code>
+                  ))}
+                  {c.delegation.files?.map((path) => (
+                    <code key={path}>{path}</code>
+                  ))}
+                </div>
+              )}
+              {c.summary && <p>会话摘要 · {c.summary}</p>}
+              {c.instructions && <p>项目指引 · {c.instructions}</p>}
+              {c.guides?.map((v) => (
+                <code key={v}>指引 · {v}</code>
               ))}
-              {c.delegation.files?.map((path) => (
-                <code key={path}>{path}</code>
+              {c.memories?.map((v, i) => (
+                <p key={i}>记忆 · {v}</p>
               ))}
-            </div>
+            </>
           )}
-          {c.summary && <p>会话摘要 · {c.summary}</p>}
-          {c.instructions && <p>项目指引 · {c.instructions}</p>}
-          {c.guides?.map((v) => (
-            <code key={v}>指引 · {v}</code>
-          ))}
-          {c.memories?.map((v, i) => (
-            <p key={i}>记忆 · {v}</p>
-          ))}
-          {c.files?.map((v) => (
-            <code key={v}>{v}</code>
-          ))}
         </details>
       )}
       {result.remember && <small>已记入项目 · {result.remember}</small>}
@@ -520,6 +590,7 @@ function ContextDetails({
 }
 
 function ScopedConsole({
+  focused,
   id,
   page: ws,
   visible,
@@ -527,6 +598,7 @@ function ScopedConsole({
   id?: number;
   page: AgentPage;
   visible: boolean;
+  focused: boolean;
 }) {
   const client = useQueryClient(),
     account = useAccount();
@@ -536,7 +608,12 @@ function ScopedConsole({
     queryFn: () => null,
     enabled: false,
   }).data;
-  const inputId = useId();
+  const { revealDocument } = useWorkbench();
+  const input = useRef<HTMLTextAreaElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const [historyOpen, setHistoryOpen] = useState(true);
+  const [preview, setPreview] = useState<Preview>();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const thread = useRef<HTMLDivElement>(null);
   const owner = id ?? "workbench:" + (account.data?.login ?? "");
   const suffix = id === undefined ? "" : "?repo_id=" + id;
@@ -548,10 +625,18 @@ function ScopedConsole({
     retry: false,
   });
   const [selected, setSelected] = useState<string | null>(null);
+  const linkedChat = useRef<string | null>(null);
   useEffect(() => {
     if (id !== undefined && visible && location.pathname.endsWith("/agent")) {
       const target = new URLSearchParams(location.search).get("chat");
-      if (target && /^[0-9a-f]{32}$/.test(target)) setSelected(target);
+      if (
+        target &&
+        linkedChat.current !== target &&
+        /^[0-9a-f]{32}$/.test(target)
+      ) {
+        linkedChat.current = target;
+        setSelected(target);
+      }
     }
   }, [id, visible]);
   const chatId = selected ?? list.data?.[0]?.id ?? "";
@@ -597,7 +682,26 @@ function ScopedConsole({
     initialData: null,
     enabled: false,
   }).data;
-  const [text, setText] = useState("");
+  const text = drafts[chatId] ?? "";
+  const setText = (value: string) =>
+    setDrafts((old) => ({ ...old, [chatId]: value }));
+  useEffect(() => {
+    if (!visible) return;
+    const node = root.current!;
+    function outside(event: Event) {
+      node
+        .querySelectorAll<HTMLDetailsElement>("details[data-menu][open]")
+        .forEach((el) => {
+          if (!el.contains(event.target as Node)) el.open = false;
+        });
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [visible]);
   const [runId, setRunId] = useState("");
   const ask = useMutation({
     mutationFn: async (args: AgentMessage) => {
@@ -623,7 +727,10 @@ function ScopedConsole({
             flags,
             "PUT",
           );
-        setSelected(current.id);
+        const createdId = current.id;
+        if (!args.handoff)
+          setDrafts((old) => ({ ...old, "": "", [createdId]: old[""] ?? "" }));
+        setSelected(createdId);
       }
       const result = await sendDesktop<Reply>(
         id === undefined ? "/agents/workbench" : "/checkouts/" + id + "/agent",
@@ -636,6 +743,9 @@ function ScopedConsole({
           active_file: args.activeFile,
           graph_node: args.graph?.node,
           graph_version: args.graph?.version,
+          graph_feature: args.graph?.feature,
+          graph_revision: args.graph?.revision,
+          graph_area: args.graph?.area,
           origin_chat: args.handoff?.origin,
           origin_position: args.handoff?.position,
           source_page: args.handoff?.source_page ?? args.sourcePage,
@@ -681,7 +791,11 @@ function ScopedConsole({
       if (result.remember)
         void client.invalidateQueries({ queryKey: ["project-prefs", id] });
       if (!handoff)
-        setText((current) => (current.trim() === message ? "" : current));
+        setDrafts((old) =>
+          old[current.id]?.trim() === message
+            ? { ...old, [current.id]: "" }
+            : old,
+        );
     },
     onError: (error) => {
       if (error.message.includes("会话已有新消息")) void detail.refetch();
@@ -689,7 +803,28 @@ function ScopedConsole({
     },
   });
   const skillVersion = ws.skill?.version;
+  const canReview = ws.skill?.tools.some(
+    (tool) => tool.id === "project_review",
+  );
   const { mutate, isPending } = ask;
+  const draft = isPending && !ask.variables.handoff ? "" : text;
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const el = input.current!;
+    function autosize() {
+      el.style.height = "auto";
+      el.style.height = el.scrollHeight + 2 + "px";
+    }
+    autosize();
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (width === el.clientWidth) return;
+      width = el.clientWidth;
+      autosize();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [draft, visible]);
   useEffect(() => {
     if (
       id === undefined ||
@@ -714,225 +849,501 @@ function ScopedConsole({
       handoff: next,
     });
   }, [id, ready, skillVersion, isPending, queued, ws.path, client, mutate]);
-  useEffect(() => {
-    if (visible && thread.current)
-      thread.current.scrollTop = thread.current.scrollHeight;
-  }, [turns.length, ask.isPending, visible]);
+  useLayoutEffect(() => {
+    if (!visible || (!turns.length && !isPending)) return;
+    const log = thread.current!;
+    // Keep the latest message in view on resize unless the reader scrolled up.
+    let atEnd = true;
+    function onScroll() {
+      atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
+    }
+    function follow() {
+      if (atEnd) log.scrollTop = log.scrollHeight;
+    }
+    follow();
+    const observer = new ResizeObserver(follow);
+    observer.observe(log);
+    if (log.lastElementChild) observer.observe(log.lastElementChild);
+    log.addEventListener("scroll", onScroll);
+    return () => {
+      observer.disconnect();
+      log.removeEventListener("scroll", onScroll);
+    };
+  }, [chatId, turns.length, isPending, visible]);
+  function choose(next: string) {
+    if (ask.isPending || next === chatId) return;
+    setSelected(next);
+    if (!next) setNewFlags({ read: true, suggest: true });
+    ask.reset();
+    setPreview(undefined);
+    input.current?.focus();
+  }
+  const hasChats = !!list.data?.length;
+  const history = hasChats && focused && historyOpen;
+  const presets =
+    id === undefined
+      ? [
+          "列出我的本地仓库",
+          "最近有哪些项目有未提交的改动？",
+          "帮我起草一个新仓库的 README",
+        ]
+      : onMap && target
+        ? [
+            "这个功能依赖什么，又会影响哪些流程？",
+            "沿着上下游查一遍，有哪些边界情况还没测？",
+            "补充缺失的测试，并在副本中运行",
+          ]
+        : [
+            "这个项目从哪里启动？",
+            "梳理主要功能和它们的关系",
+            "审阅工作区改动，并运行相关测试",
+          ];
   return (
-    <div className={a.embedded}>
-      <div className={a.chatTools}>
-        <Menu
-          className={a.chatMenu}
-          label="会话"
-          value={chatId}
-          options={[
-            ...(!chatId ? [{ value: "", label: "新对话" }] : []),
-            ...(list.data ?? []).map((c) => ({ value: c.id, label: c.title })),
-          ]}
-          disabled={ask.isPending || !list.data?.length}
-          onChange={(v) => {
-            setSelected(v);
-            setText("");
-            ask.reset();
-          }}
-        />
-        <button
-          className={s.button}
-          disabled={ask.isPending || !chatId}
-          onClick={() => {
-            setSelected("");
-            setNewFlags({ read: true, suggest: true });
-            setText("");
-            ask.reset();
-          }}
-        >
-          新对话
-        </button>
-        {id !== undefined && (
-          <details>
-            <summary>记忆</summary>
-            <div>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={flags.read}
-                  disabled={flagUpdate.isPending || ask.isPending}
-                  onChange={(e) =>
-                    setFlags({ ...flags, read: e.target.checked })
-                  }
-                />
-                引用项目记忆
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={flags.suggest}
-                  disabled={flagUpdate.isPending || ask.isPending}
-                  onChange={(e) =>
-                    setFlags({ ...flags, suggest: e.target.checked })
-                  }
-                />
-                提出记忆建议
-              </label>
-              <Link href={"/settings?tab=projects&repo=" + id}>
-                管理项目记忆
-              </Link>
-            </div>
-          </details>
-        )}
-      </div>
-      {flagUpdate.error && <Problem message={flagUpdate.error.message} />}
-      {list.error && (
-        <Problem
-          message={list.error.message}
-          retry={() => void list.refetch()}
-        />
+    <div
+      ref={root}
+      className={a.embedded}
+      data-preview={!!preview || undefined}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        const menu = root.current?.querySelector<HTMLDetailsElement>(
+          "details[data-menu][open]",
+        );
+        if (menu) {
+          menu.open = false;
+          menu.querySelector("summary")?.focus();
+          e.preventDefault();
+        } else if (preview) {
+          setPreview(undefined);
+          e.preventDefault();
+        }
+      }}
+    >
+      {history && (
+        <aside className={a.history} aria-label="历史会话">
+          <button
+            className={a.newChat}
+            disabled={ask.isPending || !chatId}
+            onClick={() => choose("")}
+          >
+            <PlusIcon />
+            新对话
+          </button>
+          <h3>历史会话</h3>
+          {list.data?.map((c) => (
+            <button
+              key={c.id}
+              aria-current={chatId === c.id ? "true" : undefined}
+              disabled={ask.isPending}
+              title={c.title}
+              onClick={() => choose(c.id)}
+            >
+              <CommentIcon />
+              <span>{c.title || "新对话"}</span>
+              {drafts[c.id] && <small>草稿</small>}
+            </button>
+          ))}
+        </aside>
       )}
-      {detail.error && (
-        <Problem
-          message={detail.error.message}
-          retry={() => void detail.refetch()}
-        />
-      )}
-      {visible &&
-        (!list.data || (chatId && !detail.data)) &&
-        !list.error &&
-        !detail.error && <LoadingState label="正在读取会话…" />}
-      <div
-        className={a.thread}
-        ref={thread}
-        role="log"
-        aria-label={scope + " 对话"}
-      >
-        {turns.map((turn, i) => (
-          <article key={i} className={turn.role === "user" ? a.user : a.answer}>
-            {turn.role === "user" ? (
-              <p>{turn.text}</p>
-            ) : (
-              <>
-                <div className={a.agentLabel}>
-                  <HubotIcon size={16} />
-                  {scope}
-                </div>
-                <MarkdownPreview source={turn.text} />
-                {turn.result && (
-                  <ContextDetails
-                    result={turn.result}
-                    id={id}
-                    chat={chatId}
-                    position={Math.floor(i / 2) + 1}
+      <div className={a.main}>
+        <div className={a.chatTools}>
+          {hasChats && focused && (
+            <button
+              className={a.historyToggle}
+              title={history ? "收起历史会话" : "展开历史会话"}
+              aria-label={history ? "收起历史会话" : "展开历史会话"}
+              aria-expanded={history}
+              onClick={() => setHistoryOpen((v) => !v)}
+            >
+              <HistoryIcon size={18} />
+            </button>
+          )}
+          {hasChats && (
+            <Menu
+              className={a.chatMenu}
+              label="会话"
+              value={chatId}
+              options={[
+                ...(!chatId ? [{ value: "", label: "新对话" }] : []),
+                ...(list.data ?? []).map((c) => ({
+                  value: c.id,
+                  label: c.title || "新对话",
+                })),
+              ]}
+              disabled={ask.isPending}
+              onChange={choose}
+            />
+          )}
+          {chatId && (
+            <button
+              className={a.quickNew}
+              aria-label="新对话"
+              title="新对话"
+              disabled={ask.isPending}
+              onClick={() => choose("")}
+            >
+              <PlusIcon size={17} />
+              新对话
+            </button>
+          )}
+          {id !== undefined && (
+            <details data-menu>
+              <summary>记忆</summary>
+              <div>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={flags.read}
+                    disabled={flagUpdate.isPending || ask.isPending}
+                    onChange={(e) =>
+                      setFlags({ ...flags, read: e.target.checked })
+                    }
                   />
-                )}
-                {Boolean(turn.result?.facts?.length) && (
-                  <ul className={a.facts}>
-                    {turn.result!.facts!.map((item, index) => (
-                      <li key={index}>{item}</li>
-                    ))}
-                  </ul>
-                )}
-                {turn.result?.reports?.map((report, i) => (
-                  <p key={i}>{report}</p>
-                ))}
-                {turn.result?.action &&
-                  (turn.page === ws.path &&
-                  turn.version === ws.skill?.version &&
-                  ready ? (
-                    <OperationButton
-                      chatId={chatId}
-                      position={Math.floor(i / 2) + 1}
-                      op={turn.result.action}
-                      page={turn.page!}
-                      version={turn.version!}
-                    />
-                  ) : (
-                    <small>此操作属于先前的页面上下文。</small>
-                  ))}
-                {id !== undefined && turn.result && (
-                  <ProjectChanges
-                    chatId={chatId}
-                    position={Math.floor(i / 2) + 1}
-                    id={id}
-                    result={turn.result}
-                    version={turn.version ?? ""}
+                  引用项目记忆
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={flags.suggest}
+                    disabled={flagUpdate.isPending || ask.isPending}
+                    onChange={(e) =>
+                      setFlags({ ...flags, suggest: e.target.checked })
+                    }
                   />
-                )}
-              </>
-            )}
-          </article>
-        ))}
-
-        {ask.isPending && <AgentProgress runId={runId} />}
-        {ask.error && (
+                  提出记忆建议
+                </label>
+                <Link
+                  onNavigate={revealDocument}
+                  href={"/settings?tab=projects&repo=" + id}
+                >
+                  管理项目记忆
+                </Link>
+              </div>
+            </details>
+          )}
+        </div>
+        {flagUpdate.error && <Problem message={flagUpdate.error.message} />}
+        {list.error && (
           <Problem
-            message={ask.error.message}
-            retry={
-              ready && ask.variables?.page === ws.path && skillVersion
-                ? () => ask.mutate({ ...ask.variables!, version: skillVersion })
-                : undefined
-            }
+            message={list.error.message}
+            retry={() => void list.refetch()}
           />
         )}
-      </div>
-      {ws.error && <Problem message={ws.error} retry={ws.reload} />}
-      <form
-        className={a.composer}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (text.trim() && !ask.isPending && ready && ws.skill)
-            ask.mutate({
-              message: text.trim(),
-              page: ws.path,
-              version: ws.skill.version,
-              repoId: id,
-              account: id === undefined ? (account.data?.login ?? "") : "",
-              graph: onMap ? (target ?? undefined) : undefined,
-              sourcePage:
-                id !== undefined && !location.pathname.endsWith("/agent")
-                  ? location.pathname
-                  : undefined,
-              activeFile: location.pathname.endsWith("/editor")
-                ? new URLSearchParams(location.search).get("file")
-                : undefined,
-            });
-        }}
-      >
-        {onMap && target && (
-          <small>
-            当前节点 · {target.label}{" "}
-            <button
-              type="button"
-              onClick={() => client.setQueryData(["graph-target", id], null)}
-            >
-              移除
-            </button>
-          </small>
+        {detail.error && (
+          <Problem
+            message={detail.error.message}
+            retry={() => void detail.refetch()}
+          />
         )}
-        <label htmlFor={inputId}>
-          {id === undefined
-            ? "让 Agent 操作 DevDock"
-            : "让 Agent 阅读或修改这个项目"}
-        </label>
-        <textarea
-          id={inputId}
-          value={text}
-          maxLength={4000}
-          rows={3}
-          disabled={ask.isPending}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={
-            id === undefined
-              ? "例如，查看本地仓库，或把某个仓库切换到 dev 分支"
-              : "例如，解释项目的入口，或给 README 添加启动说明"
-          }
-        />
-        <button
-          className={s.primary}
-          disabled={!text.trim() || ask.isPending || !ready}
-          type="submit"
+        {visible &&
+          (!list.data || (chatId && !detail.data)) &&
+          !list.error &&
+          !detail.error && <LoadingState label="正在读取会话…" />}
+        <div
+          className={a.thread}
+          ref={thread}
+          role="log"
+          aria-label={scope + " 对话"}
         >
-          {ws.loading ? "加载页面技能…" : ask.isPending ? "处理中…" : "发送"}
-        </button>
-      </form>
+          {!turns.length && ready && !ask.isPending && !ask.error && (
+            <div className={a.welcome}>
+              <div className={a.spark}>
+                <SparkleFillIcon size={26} />
+              </div>
+              <h2>
+                {id === undefined
+                  ? "今天，从哪儿开工？"
+                  : onMap && target
+                    ? target.label
+                    : "这次想完成什么？"}
+              </h2>
+              <p>
+                {id === undefined
+                  ? "找仓库、查改动，或准备一个新项目。"
+                  : "说说目标，我会查图谱、读代码，改好再请你过目。"}
+              </p>
+              <div>
+                {presets.map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => {
+                      setText(p);
+                      input.current?.focus();
+                    }}
+                  >
+                    {p}
+                    <ArrowUpRightIcon size={16} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {turns.map((turn, i) => (
+            <article
+              key={chatId + ":" + i}
+              className={turn.role === "user" ? a.user : a.answer}
+            >
+              {turn.role === "user" ? (
+                <p>{turn.text}</p>
+              ) : (
+                <>
+                  <div className={a.agentLabel}>
+                    <HubotIcon size={16} />
+                    {scope}
+                  </div>
+                  <MarkdownPreview source={turn.text} />
+                  {turn.result?.context && (
+                    <AgentTaskReport
+                      context={turn.result.context}
+                      changed={!!turn.result.changed?.length}
+                    />
+                  )}
+                  {turn.result && (
+                    <ContextDetails
+                      preview={setPreview}
+                      result={turn.result}
+                      id={id}
+                      chat={chatId}
+                      position={Math.floor(i / 2) + 1}
+                    />
+                  )}
+                  {Boolean(
+                    turn.result?.facts?.length || turn.result?.reports?.length,
+                  ) && (
+                    <details className={a.readFiles}>
+                      <summary>执行详情</summary>
+                      {turn.result?.facts?.map((item, index) => (
+                        <p key={index}>{item}</p>
+                      ))}
+                      {turn.result?.reports?.map((report, index) => (
+                        <p key={index}>{report}</p>
+                      ))}
+                    </details>
+                  )}
+                  {turn.result?.action &&
+                    (turn.page === ws.path &&
+                    turn.version === ws.skill?.version &&
+                    ready ? (
+                      <OperationButton
+                        chatId={chatId}
+                        position={Math.floor(i / 2) + 1}
+                        op={turn.result.action}
+                        page={turn.page!}
+                        version={turn.version!}
+                      />
+                    ) : (
+                      <small>此操作属于先前的页面上下文。</small>
+                    ))}
+                  {id !== undefined && turn.result && (
+                    <ProjectChanges
+                      preview={setPreview}
+                      chatId={chatId}
+                      position={Math.floor(i / 2) + 1}
+                      id={id}
+                      result={turn.result}
+                      version={turn.version ?? ""}
+                    />
+                  )}
+                  {id !== undefined &&
+                    skillVersion &&
+                    canReview &&
+                    turn.result &&
+                    (turn.result.applied ||
+                      (!turn.result.proposal &&
+                        turn.result.workflow &&
+                        turn.result.workflow !== "none")) && (
+                      <AgentDelivery
+                        id={id}
+                        chatId={chatId}
+                        onDebug={
+                          !text.trim() && !isPending
+                            ? (report) => {
+                                setText(
+                                  "请根据这次检查结果定位问题，给出修复补丁。\n\n" +
+                                    report.slice(-3800),
+                                );
+                                input.current?.focus();
+                              }
+                            : undefined
+                        }
+                        position={Math.floor(i / 2) + 1}
+                        version={skillVersion}
+                        expanded={
+                          i === turns.length - 1 &&
+                          (!turn.result.applied ||
+                            !turn.result.reports?.length ||
+                            turn.result.reports.length === 1)
+                        }
+                        preview={setPreview}
+                      />
+                    )}
+                </>
+              )}
+            </article>
+          ))}
+
+          {ask.isPending && (
+            <>
+              <article className={a.user}>
+                <p>{ask.variables.message}</p>
+              </article>
+              <div className={a.progress}>
+                <AgentProgress compact runId={runId} />
+              </div>
+            </>
+          )}
+          {ask.error && (
+            <Problem
+              message={ask.error.message}
+              retry={
+                ready && ask.variables?.page === ws.path && skillVersion
+                  ? () =>
+                      ask.mutate({ ...ask.variables!, version: skillVersion })
+                  : undefined
+              }
+            />
+          )}
+        </div>
+        {ws.error && <Problem message={ws.error} retry={ws.reload} />}
+        <form
+          className={a.composer}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (text.trim() && !ask.isPending && ready && ws.skill)
+              ask.mutate({
+                message: text.trim(),
+                page: ws.path,
+                version: ws.skill.version,
+                repoId: id,
+                account: id === undefined ? (account.data?.login ?? "") : "",
+                graph: onMap ? (target ?? undefined) : undefined,
+                sourcePage:
+                  id !== undefined && !location.pathname.endsWith("/agent")
+                    ? location.pathname
+                    : undefined,
+                activeFile: location.pathname.endsWith("/editor")
+                  ? new URLSearchParams(location.search).get("file")
+                  : undefined,
+              });
+          }}
+        >
+          {onMap && target && (
+            <small className={a.target}>
+              {target.feature ? "当前功能" : "当前节点"} · {target.label}{" "}
+              <button
+                type="button"
+                onClick={() => client.setQueryData(["graph-target", id], null)}
+              >
+                移除
+              </button>
+            </small>
+          )}
+          <textarea
+            ref={input}
+            aria-label={
+              id === undefined
+                ? "让 Agent 操作 DevDock"
+                : "让 Agent 阅读或修改这个项目"
+            }
+            value={draft}
+            maxLength={4000}
+            rows={2}
+            disabled={ask.isPending || !list.data}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing &&
+                e.keyCode !== 229 &&
+                (!matchMedia("(pointer: coarse)").matches ||
+                  e.ctrlKey ||
+                  e.metaKey)
+              ) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
+            placeholder={
+              !list.data
+                ? list.error
+                  ? "会话读取失败，请重试"
+                  : "正在读取会话…"
+                : ask.isPending
+                  ? "正在处理…"
+                  : id === undefined
+                    ? "问问工作台，或描述你想做的事…"
+                    : "描述目标，或告诉我怎样才算完成…"
+            }
+          />
+          <div className={a.composeTools}>
+            <details className={a.popover} data-menu>
+              <summary
+                aria-label="当前上下文与可用工具"
+                title="当前上下文与可用工具"
+              >
+                <BookIcon size={18} />
+              </summary>
+              <div>
+                <b>{ws.skill?.title ?? scope}</b>
+                <small>{ws.skill?.description}</small>
+                <div className={a.chips}>
+                  {ws.skill?.tools
+                    .filter(
+                      (t) =>
+                        t.agent ===
+                        (id === undefined ? "workbench" : "project"),
+                    )
+                    .map((t) => (
+                      <span key={t.id}>{t.label}</span>
+                    ))}
+                </div>
+              </div>
+            </details>
+            <AgentModel id={id} visible={visible} disabled={ask.isPending} />
+            {id !== undefined && canReview && (
+              <button
+                className={a.delivery}
+                type="button"
+                aria-label="测试与提交"
+                title="检查工作区、运行测试、提交或推送"
+                disabled={ask.isPending || !ready}
+                onClick={() => {
+                  if (skillVersion)
+                    ask.mutate({
+                      message: "/测试与提交",
+                      page: ws.path,
+                      version: skillVersion,
+                      repoId: id,
+                      account: "",
+                    });
+                }}
+              >
+                <GitCommitIcon size={17} />
+                <span>测试与提交</span>
+              </button>
+            )}
+            <small className={a.hint}>
+              {ws.loading ? "正在加载…" : "Shift + Enter 换行"}
+            </small>
+            <button
+              className={a.send}
+              title="发送"
+              aria-label="发送"
+              disabled={!text.trim() || ask.isPending || !ready}
+              type="submit"
+            >
+              <ArrowUpIcon size={21} />
+            </button>
+          </div>
+        </form>
+      </div>
+      {preview && id !== undefined && (
+        <AgentPreview
+          id={id}
+          preview={preview}
+          close={() => setPreview(undefined)}
+        />
+      )}
     </div>
   );
 }
@@ -941,6 +1352,7 @@ export function AgentConsole(props: {
   id?: number;
   page: AgentPage;
   visible: boolean;
+  focused: boolean;
 }) {
   const account = useAccount();
   return (

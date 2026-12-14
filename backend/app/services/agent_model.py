@@ -23,6 +23,11 @@ TEXT = {"type": "string"}
 _deadline = ContextVar("agent_deadline", default=None)
 
 
+def remaining_seconds():
+    deadline = _deadline.get()
+    return max(0, deadline - time.monotonic()) if deadline else 440
+
+
 def object_schema(properties: dict) -> dict:
     return {
         "type": "object",
@@ -297,6 +302,7 @@ def structured(
             "prompt": prompt,
             "schema": schema,
             "tools": tools.descriptions() if tools else {},
+            "tool_limit": max(0, tools.limit - len(tools.calls)) if tools else 0,
         }
         remaining = deadline - time.monotonic()
         if remaining <= 0:

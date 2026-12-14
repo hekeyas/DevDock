@@ -15,6 +15,7 @@ import {
   DownloadIcon,
 } from "@primer/octicons-react";
 import { useLibrary } from "@/lib/api/desktop";
+import { useWorkbench } from "./WorkbenchContext";
 import s from "./QuickJump.module.css";
 
 const pages = [
@@ -28,6 +29,7 @@ const pages = [
 
 export function QuickJump() {
   const router = useRouter();
+  const { revealDocument } = useWorkbench();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [opened, setOpened] = useState(false);
@@ -104,6 +106,7 @@ export function QuickJump() {
   }, [current, query]);
   function go(href: string) {
     dialog.current?.close();
+    revealDocument();
     router.push(href);
   }
   return (

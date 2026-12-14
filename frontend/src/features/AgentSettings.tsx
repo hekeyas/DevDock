@@ -17,7 +17,7 @@ interface Model {
   base_url: string;
   has_api_key: boolean;
 }
-interface Catalog {
+export interface Catalog {
   revision: string;
   default: string;
   providers: { id: string; label: string }[];
@@ -29,7 +29,7 @@ interface Memory {
   source: string;
   updated: string;
 }
-interface Preferences {
+export interface Preferences {
   profile: string;
   instructions: string;
   memories: Memory[];

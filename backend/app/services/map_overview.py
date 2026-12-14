@@ -9,7 +9,7 @@ from urllib.parse import unquote
 
 from app.services import java_map
 from app.services.errors import DesktopError
-from app.services.project_agent import snapshot
+from app.services.agent_files import snapshot
 
 
 class HtmlReferences(HTMLParser):

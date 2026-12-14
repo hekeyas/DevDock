@@ -2,7 +2,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useWorkbench } from "@/components/WorkbenchContext";
+import type { GraphTarget } from "./ProjectMap";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { select } from "d3-selection";
 import { zoom, zoomIdentity } from "d3-zoom";
 import { desktop } from "@/lib/api/desktop";
@@ -334,6 +336,8 @@ export function Architecture({
   features?: Features;
   open: Open;
 }) {
+  const client = useQueryClient();
+  const { openProject } = useWorkbench();
   const { data: report, isPending } = useQuery({
     queryKey: ["map-agent-report", repo, version, area],
     queryFn: ({ signal }) =>
@@ -411,6 +415,16 @@ export function Architecture({
               key="model"
               report={report}
               open={open}
+              onTask={(feature, label) => {
+                client.setQueryData<GraphTarget>(["graph-target", repo], {
+                  feature,
+                  label,
+                  version,
+                  revision: report.revision,
+                  area,
+                });
+                openProject(repo);
+              }}
               edit={(initialId) => setEditing({ base: report, initialId })}
             />
             {editing && (
@@ -444,7 +458,20 @@ export function Architecture({
           </div>
         )
       ) : mode === "源码线索" ? (
-        <FeatureMap key="static" features={features} open={open} />
+        <FeatureMap
+          key="static"
+          features={features}
+          open={open}
+          onTask={(_, label, node) => {
+            if (!node) return;
+            client.setQueryData<GraphTarget>(["graph-target", repo], {
+              node,
+              label,
+              version,
+            });
+            openProject(repo);
+          }}
+        />
       ) : mode === "跨仓库依赖" ? (
         <RepositoryView repo={repo} />
       ) : mode === "调用链" ? (

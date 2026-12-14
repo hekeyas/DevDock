@@ -10,7 +10,7 @@ from app.services import (
     local_tools,
     repository_draft,
 )
-from app.services.project_agent import allowed as allowed_project_file
+from app.services.agent_files import allowed as allowed_project_file
 from app.services.page_skills import TOOLS, PageSkill
 from app.services.agent_tools import Tool, Toolset
 from app.services.agent_model import TEXT, structured
@@ -83,7 +83,9 @@ def plan(
                 raise github.DesktopError("每轮可委派一个明确的只读项目任务。", 422)
             delegation["repo"] = pinned["full_name"]
             result = delegate(pinned["id"], brief)
-            delegation.update(files=result["files"], calls=result["calls"])
+            delegation.update(
+                files=result["files"], calls=result["calls"], map=result.get("map")
+            )
             return {"report": result["reply"][:6000], "files": result["files"]}
 
         bindings["task"] = Tool(
@@ -99,7 +101,7 @@ def plan(
         "本地仓库以 target 指定 id，当前仓库由路由确定。clone.target 是 GitHub 地址，import_local.target 是用户给出的目录，"
         "create 的 target/value 为名称/简介。switch、file_diff 或搜索使用 value。"
         "没有参数填空字符串。默认私有。按用户语言回答。下面是当前页面技能和工具。\n"
-        + "可以先调用只读工具，依据返回结果继续查询或回答。读代码时可用 task；修改请求通过 handoff_project 进入补丁预览。\n"
+        + "可以先调用只读工具，依据返回结果继续查询或回答。读代码时可用 task。修改、测试、构建、提交、推送请求优先用 handoff_project 交给项目 Agent，由用户在对话中核对和执行。\n"
         + skill.instructions
         + "\n"
         + json.dumps(

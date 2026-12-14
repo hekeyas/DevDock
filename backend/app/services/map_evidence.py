@@ -8,7 +8,7 @@ import re
 
 from app.services import agent_progress
 from app.services.errors import DesktopError
-from app.services.project_agent import snapshot
+from app.services.agent_files import snapshot
 from app.services.project_map import MAP_FILE_LIMIT
 
 PACKET_BYTES = 144 * 1024

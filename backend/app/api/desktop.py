@@ -30,6 +30,7 @@ from app.services import (
     local_tools,
     page_skills,
     project_agent,
+    project_delivery,
     project_map,
     map_agent,
     map_edits,
@@ -37,6 +38,7 @@ from app.services import (
     repository_links,
     workbench_agent,
 )
+from app.services.agent_graph import TaskMap
 from app.services.directory_picker import pick_directory
 from app.services.editor import editor
 from app.services.github import DesktopError
@@ -127,6 +129,20 @@ class ApplyRequest(BaseModel):
     version: str
 
 
+class DeliveryRequest(BaseModel, extra="forbid"):
+    chat_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    position: int = Field(ge=1)
+    version: str
+    action: Literal["review", "check", "commit", "commit_push", "push"]
+    selected: list[str] | None = Field(
+        default=None, max_length=project_delivery.MAX_SELECTION
+    )
+    snapshot: str = Field(default="", max_length=64)
+    confirmed: bool = False
+    check_id: str = Field(default="", max_length=4096)
+    message: str = Field(default="", max_length=240)
+
+
 class PageAgentRequest(AgentRequest):
     origin_chat: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
     origin_position: int | None = Field(default=None, ge=1)
@@ -138,6 +154,9 @@ class PageAgentRequest(AgentRequest):
     version: str = Field(max_length=80)
     active_file: str | None = Field(default=None, max_length=2048)
     graph_node: str | None = Field(default=None, max_length=4096)
+    graph_feature: str | None = Field(default=None, max_length=128)
+    graph_revision: str | None = Field(default=None, max_length=128)
+    graph_area: str = Field(default="", max_length=2048)
     graph_version: str | None = Field(default=None, max_length=64)
     source_page: str | None = Field(default=None, max_length=650)
 
@@ -208,6 +227,17 @@ async def track_agent(request: Request):
 @router.get("/agents/progress/{run_id}")
 def agent_run_progress(run_id: str):
     return agent_progress.status(run_id)
+
+
+class RunDecision(BaseModel, extra="forbid"):
+    token: str = Field(pattern=r"^[0-9a-f]{32}$")
+    choice: Literal["once", "task", "deny"]
+
+
+@router.post("/agents/progress/{run_id}/decision")
+def decide_command(run_id: str, data: RunDecision):
+    agent_progress.decide(run_id, data.token, data.choice)
+    return {"received": True}
 
 
 @router.get("/account")
@@ -354,6 +384,7 @@ def workbench_request(data: PageAgentRequest):
             use_memory=data.use_memory,
             suggest_memory=False,
             read_only=True,
+            task_map=task_context(repo_id, root)[0],
         )
 
     def execute(history):
@@ -388,7 +419,7 @@ def checkout_map(repo_id: int):
         root = ready_directory(db, repo_id)
     index = project_map.build(root)
     try:
-        report = saved_map_analysis(repo_id, index["version"])
+        report = read_map_report(repo_id, index["version"], "", index=index)
     except DesktopError:
         # A missing model profile must not prevent local source browsing.
         # The agent endpoint presents the configuration error separately.
@@ -435,15 +466,52 @@ def stored_map(repo_id, key, area=""):
 
 @router.get("/checkouts/{repo_id}/map/agent")
 def saved_map_analysis(repo_id: int, version: str, area: str = "", draft: bool = False):
+    return read_map_report(repo_id, version, area, draft=draft)
+
+
+def read_map_report(repo_id, version, area, *, draft=False, index=None):
+    """Prefer the edited map. Never regenerate a missing or out-of-date draft."""
     if not draft:
         with Session() as db:
             root = ready_directory(db, repo_id)
             row = db.get(DesktopSetting, map_edits.name(repo_id, root, area))
             saved = json.loads(row.value) if row else None
+            if not saved and not db.scalar(
+                select(DesktopSetting.name).where(
+                    DesktopSetting.name == map_report_name(repo_id, area)
+                )
+            ):
+                return None
         if saved:
-            return map_edits.present(saved, project_map.build(root))
+            return map_edits.present(saved, index or project_map.build(root))
     *_, key = map_settings(repo_id, version)
     return stored_map(repo_id, key, area)
+
+
+def task_context(repo_id, root, data=None):
+    """Use the saved functional map without triggering model generation."""
+    area = data.graph_area if data else ""
+    feature = data.graph_feature if data else None
+    index = {}
+    report = None
+    try:
+        index = project_map.build(root)
+        report = read_map_report(repo_id, index["version"], area, index=index)
+    except DesktopError:
+        if data and data.graph_version:
+            raise
+    if feature and (
+        not report
+        or index.get("version") != data.graph_version
+        or report.get("revision") != data.graph_revision
+    ):
+        raise DesktopError("所选功能或仓库已变化，请刷新项目图谱。", 409)
+    node = (
+        project_map.focus(index, data.graph_node, data.graph_version)
+        if data and data.graph_node
+        else None
+    )
+    return TaskMap(index, report, feature=feature), node
 
 
 @router.put("/checkouts/{repo_id}/map/agent")
@@ -580,16 +648,30 @@ def project_request(repo_id: int, data: PageAgentRequest):
             raise DesktopError("交接任务与目标仓库不匹配。", 409)
         if data.active_file and source.name != "checkout-editor":
             raise DesktopError("交接文件只能来自当前项目编辑器。", 409)
-    if data.graph_node is not None or data.graph_version is not None:
+    if data.graph_area or any(
+        value is not None
+        for value in (
+            data.graph_node,
+            data.graph_version,
+            data.graph_feature,
+            data.graph_revision,
+        )
+    ):
+        valid_target = (
+            data.graph_feature and data.graph_revision and data.graph_node is None
+        ) or (
+            data.graph_node
+            and data.graph_feature is None
+            and data.graph_revision is None
+            and not data.graph_area
+        )
         if (
-            not (
-                data.graph_node
-                and data.graph_version
-                and data.source_page == f"/local/{repo_id}/map"
-            )
+            not valid_target
+            or not data.graph_version
             or data.origin_chat
+            or data.source_page != f"/local/{repo_id}/map"
         ):
-            raise DesktopError("请选择当前仓库脉络图中的节点。", 409)
+            raise DesktopError("请选择当前仓库脉络图中的功能或节点。", 409)
     origin = None
     owner_scope = conversation_scope(None) if data.origin_chat else None
     with Session() as db:
@@ -603,16 +685,18 @@ def project_request(repo_id: int, data: PageAgentRequest):
             chat = chat_context.find(db, f"project:{repo_id}", data.chat_id)
             data.use_memory &= chat.use_memory
             data.suggest_memory &= chat.suggest_memory
-    connection = model_catalog.read().connection(preferences.profile)
+    shortcut = project_delivery.shortcut(data.message)
+    connection = (
+        None if shortcut else model_catalog.read().connection(preferences.profile)
+    )
 
     def execute(history):
-        graph = (
-            project_map.focus(
-                project_map.build(root), data.graph_node, data.graph_version
-            )
-            if data.graph_node
-            else None
-        )
+        if shortcut:
+            skill.check(data.version, "project_review", agent="project")
+            if origin:
+                shortcut["origin"] = origin
+            return shortcut
+        task_map, graph = task_context(repo_id, root, data)
         result = project_agent.ask(
             root,
             data.message,
@@ -624,7 +708,8 @@ def project_request(repo_id: int, data: PageAgentRequest):
             connection,
             data.use_memory,
             data.suggest_memory,
-            **({"graph_context": graph} if graph else {}),
+            task_map=task_map,
+            graph_context=graph,
         )
         if origin:
             result["origin"] = origin
@@ -632,7 +717,12 @@ def project_request(repo_id: int, data: PageAgentRequest):
 
     if data.chat_id:
         return chat_context.run(
-            f"project:{repo_id}", data, execute, connection, repo_id
+            f"project:{repo_id}",
+            data,
+            execute,
+            connection,
+            repo_id,
+            compact_history=not shortcut,
         )
     return execute([turn.model_dump() for turn in data.history])
 
@@ -656,19 +746,105 @@ def apply_proposal(repo_id: int, data: ApplyRequest):
                 or json.loads(exchange.response).get("proposal") != data.proposal
             ):
                 raise DesktopError("此修改建议与会话不匹配。", 409)
+        prior = (
+            {item["path"] for item in local_git.changes(root)} if exchange else set()
+        )
         applied = project_agent.apply(root, data.proposal)
         if exchange:
             original = json.loads(exchange.response)
+            if original.get("applied"):
+                return applied
+            clean = {}
+            for path in applied["applied"]:
+                if path not in prior:
+                    try:
+                        clean[path] = project_delivery.file_state(root, path)
+                    except DesktopError:
+                        pass
+            original.update(applied=True, applied_files=clean)
+            original.setdefault("reports", []).append(
+                "已应用补丁到工作区：" + "、".join(applied["applied"])
+            )
             if original.get("origin"):
                 chat_context.report(
                     db,
                     original["origin"],
                     "项目 Agent 已写入工作区：" + "、".join(applied["applied"]),
                 )
-            exchange.response = json.dumps(
-                {**json.loads(exchange.response), "applied": True}, ensure_ascii=False
-            )
+            exchange.response = json.dumps(original, ensure_ascii=False)
         return applied
+
+
+@router.post("/checkouts/{repo_id}/agent/delivery")
+def deliver(repo_id: int, data: DeliveryRequest):
+    skill = page_skills.load(f"/local/{repo_id}/agent")
+    skill.check(data.version, "project_review", agent="project")
+    for tool in {
+        "review": (),
+        "check": ("project_test",),
+        "commit": ("project_commit",),
+        "push": ("project_push",),
+        "commit_push": ("project_commit", "project_push"),
+    }[data.action]:
+        skill.check(data.version, tool, agent="project")
+    with Session.begin() as db:
+        if data.action != "review":
+            lock_checkout(db, repo_id)
+        root = ready_directory(db, repo_id)
+        name = fetch_checkout(db, repo_id).full_name
+        chat_context.find(db, f"project:{repo_id}", data.chat_id)
+        exchange = db.get(
+            ChatExchange,
+            (data.chat_id, data.position),
+            with_for_update=data.action != "review",
+        )
+        if not exchange or exchange.page != skill.path:
+            raise DesktopError("未找到此项目会话中的操作。", 404)
+        result = json.loads(exchange.response)
+        if result.get("proposal") and not result.get("applied"):
+            raise DesktopError("请先应用此补丁，或另开一轮检查现有工作区。", 409)
+        if not result.get("applied") and result.get("workflow") not in (
+            "test",
+            "commit",
+            "push",
+            "commit_push",
+            "review",
+        ):
+            raise DesktopError("请从项目 Agent 的测试与提交入口开始。", 409)
+        prior = result
+        if not prior.get("applied"):
+            rows = db.scalars(
+                select(ChatExchange.response)
+                .where(
+                    ChatExchange.chat_id == data.chat_id,
+                    ChatExchange.position < data.position,
+                )
+                .order_by(ChatExchange.position.desc())
+                .limit(20)
+            )
+            prior = next(
+                (item for item in map(json.loads, rows) if item.get("applied")), {}
+            )
+        source = prior.get("context", {})
+        same_revision = (
+            source.get("branch"),
+            source.get("commit"),
+        ) == project_agent.revision(root)
+        suggested = prior.get("applied_files", {}) if same_revision else {}
+        outcome = project_delivery.perform(root, name, data, suggested)
+        if data.action == "review":
+            outcome["message"] = (
+                result.get("commit_message") if not result.get("applied") else ""
+            ) or (prior.get("commit_message", "") if same_revision else "")
+            return outcome
+        report = outcome["summary"]
+        if outcome.get("warning"):
+            report += "。" + outcome["warning"]
+        result["reports"] = [*result.get("reports", []), report][-20:]
+        exchange.response = json.dumps(result, ensure_ascii=False)
+        if result.get("origin"):
+            chat_context.report(db, result["origin"], report)
+        return outcome
 
 
 @router.get("/repositories/lookup")

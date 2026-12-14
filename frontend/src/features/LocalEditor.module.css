@@ -94,7 +94,7 @@
   color: var(--link);
   border-color: var(--link);
 }
-@media (max-width: 740px) {
+@container document (max-width: 740px) {
   .changes {
     position: absolute;
     inset: 0 0 0 auto;
@@ -135,7 +135,7 @@
   margin: 8px 0 14px;
   color: var(--muted);
 }
-@media (max-width: 540px) {
+@container document (max-width: 540px) {
   .toolbarLabel {
     display: none;
   }

@@ -145,12 +145,16 @@ def git_args(*args: str, network: bool = False) -> list[str]:
 
 
 def run_git(
-    path: Path, *args: str, network=False, check=True
+    path: Path,
+    *args: str,
+    network=False,
+    check=True,
+    extra_env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess:
     try:
         result = subprocess.run(
             git_args("--no-optional-locks", "-C", str(path), *args, network=network),
-            env=git_env(network=network),
+            env={**git_env(network=network), **(extra_env or {})},
             stdin=subprocess.DEVNULL,
             capture_output=True,
             timeout=180 if network else 25,

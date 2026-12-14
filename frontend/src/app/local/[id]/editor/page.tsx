@@ -8,15 +8,16 @@ export default async function EditorPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ file?: string | string[] }>;
+  searchParams: Promise<{ file?: string | string[]; view?: string | string[] }>;
 }) {
   const { id } = await params;
   if (!/^-?[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) notFound();
-  const { file } = await searchParams;
+  const { file, view } = await searchParams;
   return (
     <LocalEditor
       key={id}
       id={Number(id)}
+      sourceView={view === "source"}
       initialFile={typeof file === "string" ? file : undefined}
     />
   );

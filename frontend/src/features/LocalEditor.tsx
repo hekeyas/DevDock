@@ -47,12 +47,20 @@ function Workbench({ session }: { session: EditorSession }) {
 export function LocalEditor({
   id,
   initialFile,
+  sourceView = false,
 }: {
   id: number;
   initialFile?: string;
+  sourceView?: boolean;
 }) {
   const { openProject } = useWorkbench();
-  const [showChanges, setShowChanges] = useState<boolean | null>(null);
+  const [showChanges, setShowChanges] = useState<boolean | null>(
+    sourceView ? false : null,
+  );
+  useEffect(() => {
+    if (sourceView) setShowChanges(false);
+    else if (initialFile) setShowChanges(true);
+  }, [sourceView, initialFile]);
   useEffect(() => {
     const reveal = () => setShowChanges(true);
     window.addEventListener("devdock-git-view", reveal);

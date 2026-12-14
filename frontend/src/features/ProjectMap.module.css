@@ -162,7 +162,7 @@
   color: var(--muted);
   user-select: none;
 }
-@media (max-width: 850px) {
+@container document (max-width: 850px) {
   .layout {
     grid-template-columns: 1fr;
   }
@@ -170,7 +170,7 @@
     max-height: 180px;
   }
 }
-@media (max-width: 550px) {
+@container document (max-width: 550px) {
   .graph {
     grid-template-columns: 1fr;
   }
@@ -344,7 +344,7 @@
   top: 45%;
   color: var(--muted);
 }
-@media (max-width: 650px) {
+@container document (max-width: 650px) {
   .agentFlow {
     flex-direction: column;
     overflow: visible;
@@ -478,7 +478,7 @@
 .atlasWithSource .source pre {
   max-height: 350px;
 }
-@media (max-width: 1150px) {
+@container document (max-width: 1150px) {
   .atlasWithSource {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -542,7 +542,7 @@
   font-weight: 550;
   border-top: 1px solid var(--line);
 }
-@media (max-width: 700px) {
+@container document (max-width: 700px) {
   .agentReport header small {
     display: none;
   }
@@ -554,7 +554,7 @@
   }
 }
 
-@media (min-width: 900px) {
+@container document (min-width: 900px) {
   .agentReport:has(> details:not([open])):not(
       :has([role="alert"], [aria-label="Agent 运行进度"])
     ) {

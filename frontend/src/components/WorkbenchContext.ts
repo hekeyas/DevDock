@@ -47,6 +47,7 @@ interface Workbench {
   focus: boolean;
   toggleFocus: () => void;
   openChat: () => void;
+  revealDocument: () => void;
   openProject: (id: number) => void;
 }
 export const WorkbenchContext = createContext<Workbench | null>(null);

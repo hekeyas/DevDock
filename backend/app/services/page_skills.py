@@ -46,10 +46,22 @@ TOOLS = {
     "project_read": "读取项目文件",
     "project_propose": "生成修改补丁",
     "project_apply": "应用已预览的补丁",
+    "project_review": "核对待提交的文件与差异",
+    "project_run": "确认后在离线副本中执行命令",
+    "project_test": "确认后运行测试或构建",
+    "project_commit": "确认后提交所选文件",
+    "project_push": "确认后推送当前分支",
     "tool_status": "检测本机开发工具",
     "agent_settings": "打开 Agent 配置",
 }
-PROJECT_TOOLS = {"project_read", "project_propose", "project_apply"}
+DELIVERY_TOOLS = {"project_review", "project_test", "project_commit", "project_push"}
+PROJECT_TOOLS = {
+    "project_read",
+    "project_propose",
+    "project_apply",
+    "project_run",
+    *DELIVERY_TOOLS,
+}
 
 
 @dataclass
@@ -116,6 +128,21 @@ def load(path: str) -> PageSkill:
                 body = raw[header.end() :].strip()
                 declared = meta["allowed-tools"]
                 tools = declared.split() if isinstance(declared, str) else declared
+                # Older running servers reload this file too. Only advertise
+                # delivery actions when the server implements the endpoints.
+                for field, permitted in (
+                    ("delivery-tools", DELIVERY_TOOLS),
+                    ("task-tools", {"project_run"}),
+                ):
+                    value = meta.get(field, "")
+                    if not value:
+                        continue
+                    if name != "project-assistant" or not isinstance(value, str):
+                        raise ValueError
+                    extra = value.split()
+                    if not set(extra) <= permitted:
+                        raise ValueError
+                    tools = tools + extra
                 if (
                     meta["name"] != name
                     or not isinstance(meta["description"], str)

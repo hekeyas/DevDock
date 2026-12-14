@@ -27,6 +27,7 @@ from app.services.errors import DesktopError, ToolBudgetExceeded
 
 class DockModel(BaseChatModel):
     _complete: Callable = PrivateAttr()
+    _remaining: int | None = PrivateAttr(default=None)
 
     @property
     def _llm_type(self):
@@ -54,6 +55,13 @@ class DockModel(BaseChatModel):
         ]
         prompt = json.dumps(history, ensure_ascii=False)
         final = self._schema
+        if available and self._remaining == 0:
+            # Finish with the observations already received, without losing drafts.
+            available = None
+            prompt = (
+                "本轮工具已用完。根据已有记录返回最终结果，注明未验证或未完成的部分。\n"
+                + prompt
+            )
         if available:
             call = agent_model.object_schema(
                 {
@@ -74,11 +82,19 @@ class DockModel(BaseChatModel):
             prompt = (
                 "可用工具及其 argument 参数含义："
                 + json.dumps(available, ensure_ascii=False)
-                + "\n通过 step 发起工具调用；资料充足时返回 step.final。\n"
+                + "\n通过 step 发起工具调用，资料充足时返回 step.final。"
+                + (
+                    f"剩余 {self._remaining} 次工具调用。"
+                    if self._remaining is not None
+                    else ""
+                )
+                + "\n"
                 + prompt
             )
         answer = self._complete(prompt, final)
         if available and "tool" in answer["step"]:
+            if self._remaining is not None:
+                self._remaining -= 1
             step = answer["step"]
             message = AIMessage(
                 content="",
@@ -125,6 +141,8 @@ def invoke(request):
     schema = request["schema"]
     model = DockModel()
     model._schema = schema
+    if role == "project":
+        model._remaining = request.get("tool_limit")
     if connection.provider == "codex":
         model._complete = lambda prompt, shape: agent_model._codex(
             prompt, shape, options
@@ -158,7 +176,8 @@ def invoke(request):
         + json.dumps(schema, ensure_ascii=False),
     )
     result = graph.invoke(
-        {"messages": [("user", request["prompt"])]}, {"recursion_limit": 24}
+        {"messages": [("user", request["prompt"])]},
+        {"recursion_limit": max(24, 2 * request.get("tool_limit", 10) + 4)},
     )
     return json.loads(result["messages"][-1].text)
 

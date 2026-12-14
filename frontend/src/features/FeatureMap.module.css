@@ -82,8 +82,12 @@
   padding: 18px 22px;
   min-width: 0;
 }
+.caption small {
+  margin-right: auto;
+}
 .caption {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -228,7 +232,7 @@
 .empty {
   padding: 20px;
 }
-@media (max-width: 760px) {
+@container document (max-width: 760px) {
   .grid {
     display: block;
   }
@@ -294,7 +298,7 @@
   color: var(--link);
   font-weight: 550;
 }
-@media (max-width: 760px) {
+@container document (max-width: 760px) {
   .journey li:not(:last-child):after {
     top: 28px;
     bottom: 4px;

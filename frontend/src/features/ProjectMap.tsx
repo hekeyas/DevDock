@@ -62,7 +62,10 @@ interface Graph {
   version: string;
 }
 export interface GraphTarget {
-  node: string;
+  node?: string;
+  feature?: string;
+  revision?: string;
+  area?: string;
   version: string;
   label: string;
 }

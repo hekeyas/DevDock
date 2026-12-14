@@ -59,11 +59,13 @@ export function FeatureMap({
   report,
   open,
   edit,
+  onTask,
 }: {
   features?: Features;
   report?: FunctionalReport | null;
   open: (path: string, line: number) => void;
   edit?: (id: string) => void;
+  onTask?: (id: string, title: string, path?: string) => void;
 }) {
   const [flat, setFlat] = useState(false);
   const navigation = useRef<HTMLDivElement>(null);
@@ -358,6 +360,15 @@ export function FeatureMap({
               )}
               <div className={s.caption}>
                 <small>{ai ? "功能说明" : (current.role ?? "当前功能")}</small>
+                {onTask && (ai || current.path) && (
+                  <button
+                    onClick={() =>
+                      onTask(current.id, current.title, current.path)
+                    }
+                  >
+                    交给项目 Agent
+                  </button>
+                )}
                 {edit && (
                   <button onClick={() => edit(current.id)}>编辑此功能</button>
                 )}

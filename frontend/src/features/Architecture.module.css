@@ -147,7 +147,7 @@
   display: block;
   font: 12px/1.6 monospace;
 }
-@media (max-width: 850px) {
+@container document (max-width: 850px) {
   .body {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -198,7 +198,7 @@
 .panel > header:first-child button:last-child:not([aria-pressed]) {
   margin-left: auto;
 }
-@media (max-width: 700px) {
+@container document (max-width: 700px) {
   .panel > header:first-child {
     padding-inline: 10px;
     gap: 12px;

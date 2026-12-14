@@ -12,7 +12,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLibrary } from "@/lib/api/desktop";
 import { AgentConsole } from "@/features/AgentConsole";
 import { AppHeader } from "./AppHeader";
-import { FloatingAgent } from "./FloatingAgent";
+import { AgentPanel, type AgentPlacement } from "./AgentPanel";
 import {
   WorkbenchContext,
   useWorkbench,
@@ -21,16 +21,17 @@ import {
 import h from "./AppHeader.module.css";
 import s from "./WorkbenchLayout.module.css";
 
-function ChatDeepLink() {
+function ChatDeepLink({ expand }: { expand: () => void }) {
   const params = useSearchParams(),
     { openChat } = useWorkbench();
   useEffect(() => {
     if (params.get("chat") !== "workbench") return;
     openChat();
+    expand();
     const url = new URL(location.href);
     url.searchParams.delete("chat");
     history.replaceState(history.state, "", url);
-  }, [params, openChat]);
+  }, [params, openChat, expand]);
   return null;
 }
 
@@ -47,6 +48,19 @@ export function WorkbenchLayout({ children }: { children: ReactNode }) {
   const repository = useLibrary().data?.items.find((row) => row.id === repoId);
   const launcher = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [placement, setPlacement] = useState<AgentPlacement>("side");
+  const [expanded, setExpanded] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const expand = useCallback(() => setExpanded(true), []);
+  const focused = compact || expanded;
+  const covered = open && focused;
+  useEffect(() => {
+    const narrow = matchMedia("(max-width: 899px)");
+    const sync = () => setCompact(narrow.matches);
+    sync();
+    narrow.addEventListener("change", sync);
+    return () => narrow.removeEventListener("change", sync);
+  }, []);
   const [focus, setFocus] = useState(false);
   const [projectId, setProjectId] = useState<number>();
   const [role, setRole] = useState<"workbench" | "project">("workbench");
@@ -77,12 +91,26 @@ export function WorkbenchLayout({ children }: { children: ReactNode }) {
   );
   const projectEntry = match?.[2] === "agent";
   useEffect(() => {
-    if (projectEntry && repoId !== undefined) openProject(repoId);
-  }, [projectEntry, repoId, openProject]);
+    if (projectEntry && repoId !== undefined) {
+      openProject(repoId);
+      expand();
+    }
+  }, [projectEntry, repoId, openProject, expand]);
+  const revealDocument = useCallback(() => {
+    if (compact) setOpen(false);
+    setExpanded(false);
+  }, [compact]);
+  const lastPath = useRef(path);
+  useEffect(() => {
+    if (lastPath.current !== path && !projectEntry && covered && !sameProject)
+      revealDocument();
+    lastPath.current = path;
+  }, [path, projectEntry, covered, sameProject, revealDocument]);
   return (
     <WorkbenchContext.Provider
       value={{
         focus,
+        revealDocument,
         openChat,
         openProject,
         toggleFocus: () => setFocus((value) => !value),
@@ -92,13 +120,26 @@ export function WorkbenchLayout({ children }: { children: ReactNode }) {
         <AppHeader
           launcher={launcher}
           agentOpen={open}
+          agentFocused={covered}
           toggleAgent={() => setOpen((o) => !o)}
         />
         <div className={s.stage} data-focus={focus || undefined}>
-          <div className={h.page + " " + s.document} data-document-pane>
+          <div
+            className={h.page + " " + s.document}
+            data-document-pane
+            inert={covered}
+          >
             {children}
           </div>
-          <FloatingAgent
+          <AgentPanel
+            placement={placement}
+            focused={focused}
+            compact={compact}
+            onFocusChange={setExpanded}
+            onPlacementChange={(next) => {
+              setPlacement(next);
+              setExpanded(false);
+            }}
             open={open}
             project={project}
             repository={repository?.full_name}
@@ -114,11 +155,16 @@ export function WorkbenchLayout({ children }: { children: ReactNode }) {
             }
           >
             <div className={s.conversation} hidden={project}>
-              <AgentConsole page={page} visible={open && !project} />
+              <AgentConsole
+                focused={focused}
+                page={page}
+                visible={open && !project}
+              />
             </div>
             {sameProject && (
               <div className={s.conversation} hidden={!project}>
                 <AgentConsole
+                  focused={focused}
                   key={projectId}
                   id={projectId}
                   page={projectPage}
@@ -126,11 +172,11 @@ export function WorkbenchLayout({ children }: { children: ReactNode }) {
                 />
               </div>
             )}
-          </FloatingAgent>
+          </AgentPanel>
         </div>
       </div>
       <Suspense fallback={null}>
-        <ChatDeepLink />
+        <ChatDeepLink expand={expand} />
       </Suspense>
     </WorkbenchContext.Provider>
   );

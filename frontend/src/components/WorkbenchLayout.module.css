@@ -1,179 +1,238 @@
 .stage {
   position: relative;
   display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
   overflow: hidden;
 }
 .document {
-  container-type: inline-size;
+  container: document / inline-size;
 }
 .layer {
-  --gutter: clamp(12px, 2vw, 24px);
-  --left: max(var(--gutter), env(safe-area-inset-left));
-  --right: max(var(--gutter), env(safe-area-inset-right));
-  --bottom: max(var(--gutter), env(safe-area-inset-bottom));
-  --panel-width: min(412px, calc(100% - var(--left) - var(--right)));
-  --panel-height: min(520px, calc(100% - var(--gutter) - var(--bottom)));
   position: absolute;
   inset: 0;
   z-index: 12;
   pointer-events: none;
+  visibility: hidden;
 }
-.layer[data-dragging] {
-  pointer-events: auto;
-  cursor: grabbing;
+.layer[data-open] {
+  visibility: visible;
+}
+.layer[data-mode="side"][data-open] {
+  position: relative;
 }
 .chat {
-  position: absolute;
-  right: clamp(
-    var(--right),
-    var(--agent-right, var(--right)),
-    calc(100% - var(--panel-width) - var(--left))
-  );
-  bottom: clamp(
-    var(--bottom),
-    var(--agent-bottom, var(--bottom)),
-    calc(100% - var(--panel-height) - var(--gutter))
-  );
-  width: var(--panel-width);
-  height: var(--panel-height);
   display: flex;
   flex-direction: column;
+  position: absolute;
+  inset: 0;
+  min-width: 0;
   overflow: hidden;
-  overscroll-behavior: contain;
-  border: 1px solid var(--line);
-  border-radius: 14px;
   background: var(--bgColor-default, white);
-  box-shadow: var(--shadow-floating-large);
-  visibility: hidden;
-  opacity: 0;
-  transform: translateY(8px) scale(0.985);
-  transform-origin: bottom right;
-  transition:
-    opacity 150ms ease,
-    transform 150ms ease,
-    visibility 0s linear 150ms;
+  container: agent / inline-size;
 }
-.layer[data-open] .chat {
-  visibility: visible;
+.layer[data-open] .chat,
+.resize {
   pointer-events: auto;
-  opacity: 1;
-  transform: none;
-  transition-delay: 0s;
 }
 .chat:focus {
   outline: none;
+}
+.layer[data-mode="side"] .chat {
+  border-left: 1px solid var(--line);
+}
+.layer[data-mode="float"] .chat {
+  inset: auto;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 22px 64px #21234f25,
+    0 4px 12px #21234f12;
+  border-radius: 18px;
+}
+.layer[data-gesture] {
+  user-select: none;
+}
+.stage:has([data-gesture]) iframe {
+  pointer-events: none;
+}
+.resize {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+}
+.layer[data-mode="side"] .resize {
+  inset: 0 auto 0 -4px;
+  width: 9px;
+  cursor: col-resize;
+}
+.resize::after {
+  content: "";
+  position: absolute;
+  transition: background-color 0.15s;
+}
+.layer[data-mode="side"] .resize::after {
+  top: 0;
+  left: 3px;
+  bottom: 0;
+  width: 3px;
+}
+.layer[data-mode="side"]:is([data-gesture], :hover)
+  .resize:is(:hover, :focus)::after,
+.layer[data-gesture="side"] .resize::after {
+  background: var(--link);
+}
+.layer[data-mode="float"] .resize {
+  width: 22px;
+  height: 22px;
+  cursor: nwse-resize;
+}
+.layer[data-mode="float"] .resize::after {
+  inset: 3px 1px 1px 3px;
+  border: 3px solid transparent;
+  border-top-color: var(--link);
+  border-left-color: var(--link);
+  border-radius: 15px 0 0;
+  opacity: 0.35;
+}
+.layer[data-mode="float"] .resize:hover::after {
+  opacity: 1;
 }
 .chatHead,
 .handle,
 .modes,
 .agentMark,
-.minimize {
+.chatHead button {
   display: flex;
   align-items: center;
 }
 .chatHead {
-  flex: none;
-  gap: 8px;
-  padding: 7px 10px;
+  padding: 12px 16px;
+  gap: 4px;
   border-bottom: 1px solid var(--borderColor-muted);
-  background: var(--bg-soft);
+  flex: none;
 }
 .handle {
-  flex: 1;
-  gap: 8px;
   min-width: 0;
-  min-height: 32px;
-  border-radius: 6px;
+  flex: 1;
+  gap: 10px;
+  min-height: 36px;
+}
+.handle div {
+  min-width: 0;
+}
+.layer[data-mode="float"] .handle {
+  cursor: grab;
   touch-action: none;
   user-select: none;
-  cursor: grab;
 }
-.handle:focus-visible {
-  outline: 2px solid var(--link);
-}
-.layer[data-dragging] .handle {
+.layer[data-gesture="move"] .handle {
   cursor: grabbing;
 }
 .agentMark {
+  width: 35px;
+  height: 35px;
   justify-content: center;
   flex: none;
-  width: 27px;
-  height: 27px;
-  border-radius: 8px;
-  background: var(--link);
-  color: var(--fgColor-onEmphasis);
+  background: var(--accent-soft);
+  color: var(--link);
+  border-radius: 11px;
 }
-.chatHead h2 {
+.handle h2,
+.handle div span {
+  display: block;
   margin: 0;
-  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.modes {
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
+.handle h2 {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
 }
-.modes button,
-.minimize {
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
+.handle div span {
+  font-size: 13px;
   color: var(--muted);
-  cursor: pointer;
+  line-height: 1.45;
 }
-.modes button {
-  padding: 3px 7px;
-  font: inherit;
-  font-size: 12px;
+.modes {
+  padding: 3px;
+  gap: 1px;
+  margin-right: 6px;
+  background: var(--bg-soft);
+  border-radius: 9px;
 }
-.modes button[aria-pressed="true"] {
-  background: var(--bgColor-default);
-  box-shadow: var(--shadow-resting-small);
-  color: var(--ink);
-  font-weight: 600;
-}
-.minimize {
+.chatHead button {
+  border: 0;
+  padding: 0;
   justify-content: center;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+  flex: none;
   width: 32px;
   height: 32px;
+  border-radius: 7px;
 }
-.minimize:hover,
-.modes button:hover {
-  background: var(--control-transparent-bgColor-hover);
+.modes button {
+  width: auto;
+  height: 26px;
+  padding-inline: 9px;
+  font-size: 13px;
 }
-.skill {
-  padding: 6px 14px;
-  border-bottom: 1px solid var(--borderColor-muted);
-  color: var(--muted);
-  font-size: 12px;
-  overflow: auto;
-  max-height: 28%;
-  overscroll-behavior: contain;
+.chatHead button:hover {
+  background: var(--accent-soft);
+  color: var(--link);
 }
-.skill summary {
-  cursor: pointer;
-  overflow-wrap: anywhere;
+.modes button[aria-pressed="true"] {
+  background: white;
+  color: var(--link);
+  font-weight: 600;
+  box-shadow: 0 1px 4px #2923541c;
 }
-.skill p {
-  margin-block: 5px;
+.layer[data-mode="focus"] .chatHead {
+  padding-inline: 22px;
 }
-.skill span {
-  display: inline-block;
-  margin: 2px 4px 2px 0;
-  padding: 2px 5px;
-  border-radius: 4px;
-  background: var(--bg-soft);
-  color: var(--ink);
+.layer[data-mode="focus"] .handle h2 {
+  font-size: 24px;
 }
 .conversation {
-  display: flex;
+  min-width: 0;
   flex: 1;
+  display: flex;
   min-height: 0;
 }
 .conversation[hidden] {
   display: none;
+}
+@container agent (max-width:480px) {
+  .layer .chatHead,
+  .layer[data-mode="focus"] .chatHead {
+    padding: 9px 10px;
+    gap: 2px;
+  }
+  .handle {
+    gap: 7px;
+  }
+  .layer[data-mode="focus"] .handle h2 {
+    font-size: 17px;
+  }
+  .agentMark {
+    width: 30px;
+    height: 30px;
+  }
+  .modes {
+    margin-right: 2px;
+  }
+  .modes button {
+    padding-inline: 7px;
+  }
+}
+@container agent (max-width:375px) {
+  .agentMark {
+    display: none;
+  }
 }
 .stage[data-focus] [data-dock-layout] {
   max-width: none;
@@ -185,22 +244,4 @@
 }
 .stage[data-focus] [data-dock-layout] > main {
   padding-inline: clamp(14px, 3cqw, 44px);
-}
-@media (max-width: 620px) {
-  .layer {
-    --gutter: 8px;
-  }
-  .chat {
-    right: var(--right);
-    bottom: var(--bottom);
-  }
-  .handle {
-    cursor: default;
-    touch-action: auto;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .chat {
-    transition: none;
-  }
 }
