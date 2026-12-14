@@ -15,7 +15,8 @@ from urllib.parse import urlencode, urlsplit
 
 from app.services import agent_settings
 from app.services.agent_tools import Toolset
-from app.services.errors import DesktopError
+from app.services import agent_progress
+from app.services.errors import DesktopError, ToolBudgetExceeded
 
 LIMIT = BoundedSemaphore(2)
 TEXT = {"type": "string"}
@@ -300,7 +301,10 @@ def structured(
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise TimeoutError
+        agent_progress.note("等待模型响应")
         response = _exchange(python, backend, request, tools, remaining)
+        if response.get("budget_exceeded"):
+            raise ToolBudgetExceeded()
         if "error" in response:
             raise DesktopError(response["error"], response["status"])
         data = response["data"]

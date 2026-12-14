@@ -7,15 +7,27 @@ import posixpath
 import re
 import subprocess
 import tomllib
-from collections import defaultdict, OrderedDict
+from collections import Counter, defaultdict, OrderedDict
 from pathlib import Path, PurePosixPath
 from threading import Lock
 
-from app.services import local_git
+from app.services import (
+    architecture,
+    feature_map,
+    java_map,
+    local_git,
+    map_overview,
+    page_contracts,
+    source_features,
+    source_index,
+)
 from app.services.errors import DesktopError
 from app.services.project_agent import allowed, snapshot
 
-EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
+EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue"}
+MAP_FILE_LIMIT = 256 * 1024
+WEB_EXTS = {".html", ".htm", ".css"}
+SOURCE_EXTS = EXTS | WEB_EXTS | {".java"} | source_index.LANGUAGES.keys()
 SKIP = {
     "node_modules",
     "dist",
@@ -25,6 +37,8 @@ SKIP = {
     "__pycache__",
     "coverage",
     "vendor",
+    "target",
+    ".gradle",
 }
 MANIFESTS = {
     "pyproject.toml",
@@ -33,6 +47,8 @@ MANIFESTS = {
     "Cargo.toml",
     "go.mod",
     "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
     "Dockerfile",
 }
 TS_SCRIPT = Path(__file__).resolve().parents[2] / "analysis/typescript.cjs"
@@ -145,13 +161,21 @@ def collect(root):
     )
     manifests = [p for p in paths if PurePosixPath(p).name in MANIFESTS]
     candidates = [
-        p for p in paths if PurePosixPath(p).suffix in EXTS and not p.endswith(".d.ts")
+        p
+        for p in paths
+        if PurePosixPath(p).suffix.lower() in SOURCE_EXTS
+        and PurePosixPath(p).name not in MANIFESTS
+        and (
+            not p.endswith(".d.ts")
+            or PurePosixPath(p).name in {"typed-router.d.ts", "components.d.ts"}
+        )
     ]
     sources = {}
     total = 0
+    candidates.sort(key=source_index.priority)
     for path in candidates[:500]:
         try:
-            value, _ = snapshot(root, path)
+            value, _ = snapshot(root, path, limit=MAP_FILE_LIMIT)
         except DesktopError:
             continue
         if value is None:
@@ -160,7 +184,34 @@ def collect(root):
         if total > 10 * 1024 * 1024:
             break
         sources[path] = value
-    return sources, manifests, len(candidates) - len(sources)
+    # Vite commonly writes these two declarations into gitignored paths. Only
+    # include explicitly configured in-repo .d.ts files, with the same read checks.
+    for config, text in list(sources.items()):
+        if not PurePosixPath(config).name.startswith("vite.config."):
+            continue
+        for match in re.finditer(r"""\bdts\s*:\s*['"]([^'"]+\.d\.ts)['"]""", text):
+            target = str(PurePosixPath(config).parent / match[1])
+            if target in sources or PurePosixPath(target).name not in {
+                "components.d.ts",
+                "typed-router.d.ts",
+            }:
+                continue
+            try:
+                content, _ = snapshot(root, target, limit=MAP_FILE_LIMIT)
+            except DesktopError:
+                continue
+            if (
+                content
+                and len(sources) < 500
+                and total + len(content.encode()) <= 10 * 1024 * 1024
+            ):
+                sources[target] = content
+                total += len(content.encode())
+    readme = next((p for p in paths if p.casefold() == "readme.md"), None)
+    inventory = dict(
+        Counter(PurePosixPath(p).suffix.lower() or "(无后缀)" for p in paths)
+    )
+    return sources, manifests, len(set(candidates) - sources.keys()), readme, inventory
 
 
 def entrypoints(root, manifests):
@@ -170,7 +221,7 @@ def entrypoints(root, manifests):
         if filename not in {"pyproject.toml", "package.json"}:
             continue
         try:
-            source, _ = snapshot(root, path)
+            source, _ = snapshot(root, path, limit=MAP_FILE_LIMIT)
             if not source:
                 continue
             if filename == "package.json":
@@ -190,10 +241,13 @@ def entrypoints(root, manifests):
 
 
 def build(root):
-    sources, manifests, skipped = collect(root)
+    sources, manifests, skipped, readme, inventory = collect(root)
     entries = entrypoints(root, manifests)
+    description = map_overview.introduction(root, readme) if readme else ""
     digest = hashlib.sha256(
-        json.dumps([manifests, skipped, entries], ensure_ascii=False).encode()
+        json.dumps(
+            [manifests, skipped, entries, description, inventory], ensure_ascii=False
+        ).encode()
     )
     for path, src in sources.items():
         digest.update(path.encode() + b"\0" + src.encode() + b"\0")
@@ -202,9 +256,13 @@ def build(root):
     with _lock:
         if key in _cache:
             return _cache[key]
-    facts = {p: py_facts(s) for p, s in sources.items() if p.endswith(".py")}
+    facts = {p: py_facts(s) for p, s in sources.items() if p.lower().endswith(".py")}
+    python_count = len(facts)
+    warnings = []
     scripts = [
-        {"path": p, "source": s} for p, s in sources.items() if not p.endswith(".py")
+        {"path": p, "source": s}
+        for p, s in sources.items()
+        if PurePosixPath(p).suffix.lower() in EXTS - {".py"}
     ]
     if scripts:
         try:
@@ -217,22 +275,79 @@ def build(root):
                 check=True,
             )
             facts.update(
-                (item["path"], result)
-                for item, result in zip(scripts, json.loads(run.stdout), strict=True)
+                {
+                    item["path"]: result
+                    for item, result in zip(
+                        scripts, json.loads(run.stdout), strict=True
+                    )
+                }
             )
         except (OSError, subprocess.SubprocessError, ValueError):
-            raise DesktopError(
-                "TypeScript 分析器启动失败，请检查 Node.js 并安装前端依赖。", 503
-            ) from None
-    graph = link(facts)
+            warnings.append(
+                "JS / TS 解析器不可用，已使用基础索引。请检查 Node.js 和前端依赖。"
+            )
+    java = java_map.analyze(sources)
+    java_count = sum(p.lower().endswith(".java") for p in sources)
+    if java_count and not java:
+        warnings.append("Java 解析器不可用，已使用基础索引。请同步后端依赖并重启。")
+    facts.update(java)
+    web = [p for p in sources if PurePosixPath(p).suffix.lower() in WEB_EXTS]
+    for path in web:
+        facts[path] = {"defs": [], "imports": [], "calls": []}
+    generic = [p for p in sources if p not in facts]
+    facts.update(source_index.index(sources, generic))
+    more_languages = Counter(
+        language
+        for p in generic
+        if (language := source_index.LANGUAGES.get(PurePosixPath(p).suffix.lower()))
+    )
+    graph = link(facts, sources)
+    graph["sections"] = {
+        p: f["sections"] for p, f in facts.items() if f.get("sections")
+    }
+    web_edges, titles = map_overview.web_edges(sources)
+    graph["edges"].extend(web_edges)
+    graph["overview"] = map_overview.summarize(
+        sources, graph, description, titles, java
+    )
+    graph["pages"], graph["module_edges"], graph["global_requests"] = (
+        page_contracts.build(sources, graph, facts)
+    )
+    graph["source_clues"] = feature_map.build(sources, graph)
+    if more_languages and graph["overview"]["project_type"] == "CLI / 库":
+        graph["overview"]["project_type"] = " / ".join(more_languages) + " 项目"
+    source_features.extend(graph, facts, sources, set(generic))
+    graph["titles"] = {
+        **titles,
+        **{
+            item["path"]: item["title"]
+            for item in graph["source_clues"]["items"]
+            if item["path"] in java
+        },
+    }
+    graph["architecture"] = architecture.build(graph)
     graph.update(
+        warnings=warnings,
+        inventory=inventory,
         version=version,
         entries=entries,
         manifests=manifests,
         skipped=skipped,
         files=len(sources),
-        languages={"Python": len(facts) - len(scripts), "JS / TS": len(scripts)},
+        languages={
+            "Python": python_count,
+            "Java": java_count,
+            **more_languages,
+            "JS / TS": sum(not f["path"].endswith(".vue") for f in scripts),
+            "Vue": sum(f["path"].endswith(".vue") for f in scripts),
+            "HTML / CSS": len(web),
+        },
     )
+    if warnings:
+        # Retry missing tools on refresh and keep degraded agent reports separate.
+        digest.update(json.dumps(warnings).encode())
+        graph["version"] = digest.hexdigest()[:24]
+        return graph
     with _lock:
         _cache[key] = graph
         if len(_cache) > 4:
@@ -240,7 +355,7 @@ def build(root):
     return graph
 
 
-def link(facts):
+def link(facts, sources=None):
     nodes = {}
     edges = {}
     modules = defaultdict(list)
@@ -309,7 +424,7 @@ def link(facts):
             return matches[0] if len(matches) == 1 else None
         if spec.startswith("."):
             base = posixpath.normpath(posixpath.join(posixpath.dirname(path), spec))
-        elif spec.startswith("@/"):
+        elif spec.startswith(("@/", "~/")):
             prefix = path.partition("src/")[0]
             base = prefix + "src/" + spec[2:]
         else:
@@ -325,15 +440,52 @@ def link(facts):
             None,
         )
 
+    auto_components = page_contracts.auto_components(sources or {})
+    page_routes = defaultdict(list)
+    for path in facts:
+        if (
+            path.endswith(".vue")
+            and "/pages/" in "/" + path
+            and "/components/" not in path
+        ):
+            page = ("/" + path).split("/pages/", 1)[1][:-4]
+            page = ("/" + page).removesuffix("/index").rstrip("/") or "/"
+            page_routes[re.sub(r"\[[^/\]]+\]", "{}", page)].append(path)
     for path, f in facts.items():
+        for relation in f.get("resolved", []):
+            edge(*relation)
+        for nav in f.get("navigations", []):
+            if (
+                nav.get("guard")
+                or nav.get("named")
+                or not (nav.get("url") or "").startswith("/")
+            ):
+                continue
+            url = re.split(r"[?#]", nav["url"], 1)[0].rstrip("/") or "/"
+            targets = page_routes[url]
+            if len(targets) == 1:
+                edge(path, targets[0], "页面跳转", path, nav["line"], True)
         aliases = {}
+        components = {}
         for imp in f["imports"]:
             spec = imp["spec"]
             target = resolve(path, spec)
             parent = imp.get("parent", "")
             if target:
-                edge(path, target, "导入", path, imp["line"], spec.startswith("@/"))
+                edge(
+                    path,
+                    target,
+                    "导入",
+                    path,
+                    imp["line"],
+                    spec.startswith(("@/", "~/")),
+                )
             for local, external in imp["bindings"]:
+                if target and target.endswith(".vue") and external == "default":
+                    components[local.replace("-", "").lower()] = (
+                        target,
+                        spec.startswith(("@/", "~/")),
+                    )
                 sub = (
                     resolve(path, spec + ("" if spec.endswith(".") else ".") + external)
                     if path.endswith(".py") and external != "*"
@@ -348,6 +500,12 @@ def link(facts):
                         if external == "default"
                         else symbol(target, external if external != "*" else "")
                     )
+        for tag in f.get("tags", []):
+            binding = components.get(tag["name"].replace("-", "").lower())
+            if not binding and tag["name"].replace("-", "").lower() in auto_components:
+                binding = (auto_components[tag["name"].replace("-", "").lower()], True)
+            if binding:
+                edge(path, binding[0], "使用组件", path, tag["line"], binding[1])
         for c in f["calls"]:
             orig = c["parent"]
             name = c["target"]
@@ -376,9 +534,30 @@ def link(facts):
             if local in nodes and nodes[local]["kind"] != "file":
                 edge(symbol(path, orig), local, "调用", path, c["line"])
         for req in f.get("requests", []):
-            pending.append((path, req))
+            address = req["path"]
+            if req.get("client") and address.startswith("/"):
+                for imp in f["imports"]:
+                    if [req["client"], "default"] in imp["bindings"]:
+                        provider = resolve(path, imp["spec"])
+                        config = facts.get(provider, {}).get("client")
+                        if config:
+                            address = config["base"].rstrip("/") + address
+                            break
+            pending.append((path, {**req, "path": address}))
     for path, req in pending:
-        for target in routes.get(req["verb"] + " " + req["path"], []):
+        label = req["verb"] + " " + req["path"]
+        matches = routes.get(label, [])
+        if not matches:
+            endpoint = node(path, "http:" + label, label, "endpoint", req["line"])
+            edge(
+                symbol(path, req["parent"]),
+                endpoint,
+                "HTTP 请求",
+                path,
+                req["line"],
+                req.get("inferred", False),
+            )
+        for target in matches:
             edge(
                 symbol(path, req["parent"]),
                 target,
@@ -425,7 +604,7 @@ def excerpt(root, path, line, version):
     focus(graph, path, version)
     if not any(n["kind"] == "file" and n["id"] == path for n in graph["nodes"]):
         raise DesktopError("此路径不在当前图中。", 404)
-    source, _ = snapshot(root, path)
+    source, _ = snapshot(root, path, limit=MAP_FILE_LIMIT)
     if source is None:
         raise DesktopError("文件已移除，请刷新项目脉络图。", 409)
     lines = source.splitlines()

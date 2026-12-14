@@ -9,6 +9,7 @@ import {
   ArrowDownIcon,
   CodeIcon,
   CopyIcon,
+  WorkflowIcon,
   FileDirectoryOpenFillIcon,
   FileDiffIcon,
   HubotIcon,
@@ -160,11 +161,39 @@ export function LocalRepo({ id }: { id: number }) {
             )}
           </div>
           <section className={s.location} aria-label="本地保存位置">
-            <div>
-              <FileDirectoryOpenFillIcon size={18} />
-              <strong>本地路径</strong>
+            <div className={s.pathBar}>
+              <FileDirectoryOpenFillIcon size={16} />
+              <code>{row.directory}</code>
+              {state && (
+                <>
+                  {" "}
+                  <button
+                    disabled={action.isPending}
+                    title="打开文件夹"
+                    aria-label="打开文件夹"
+                    onClick={() => action.mutate("open")}
+                  >
+                    {pendingAction === "open" ? (
+                      <SyncIcon size={14} className="is-spinning" />
+                    ) : (
+                      <FileDirectoryOpenFillIcon size={14} />
+                    )}
+                  </button>
+                  <button
+                    disabled={action.isPending}
+                    title="复制路径"
+                    aria-label="复制路径"
+                    onClick={() => action.mutate("copy")}
+                  >
+                    {pendingAction === "copy" ? (
+                      <SyncIcon size={14} className="is-spinning" />
+                    ) : (
+                      <CopyIcon size={14} />
+                    )}
+                  </button>
+                </>
+              )}
             </div>
-            <code>{row.directory}</code>
             {state && (
               <div className={s.actions}>
                 <Link className={s.primary} href={"/local/" + id + "/editor"}>
@@ -172,7 +201,7 @@ export function LocalRepo({ id }: { id: number }) {
                   <LinkPending />
                 </Link>
                 <Link className={s.button} href={"/local/" + id + "/map"}>
-                  项目脉络图
+                  <WorkflowIcon size={15} /> 项目脉络图
                   <LinkPending />
                 </Link>
                 <button
@@ -189,30 +218,6 @@ export function LocalRepo({ id }: { id: number }) {
                 >
                   项目指引与记忆
                 </Link>
-                <button
-                  className={s.button}
-                  disabled={action.isPending}
-                  onClick={() => action.mutate("open")}
-                >
-                  {pendingAction === "open" ? (
-                    <SyncIcon size={14} className="is-spinning" />
-                  ) : (
-                    <FileDirectoryOpenFillIcon size={14} />
-                  )}
-                  打开文件夹
-                </button>
-                <button
-                  className={s.button}
-                  disabled={action.isPending}
-                  onClick={() => action.mutate("copy")}
-                >
-                  {pendingAction === "copy" ? (
-                    <SyncIcon size={14} className="is-spinning" />
-                  ) : (
-                    <CopyIcon size={14} />
-                  )}
-                  复制路径
-                </button>
               </div>
             )}
           </section>

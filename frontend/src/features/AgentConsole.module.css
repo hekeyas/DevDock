@@ -17,7 +17,7 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 12px;
+  padding: 14px;
   scrollbar-gutter: stable;
 }
 .embedded .composer {
@@ -40,7 +40,7 @@
 .user {
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 14px;
 }
 .composer {
@@ -81,7 +81,9 @@
 }
 .user {
   justify-self: end;
-  background: var(--bgColor-accent-muted);
+  background: var(--accent-soft);
+  border-color: transparent;
+  border-radius: 13px 13px 3px 13px;
   max-width: 90%;
 }
 .user p {
@@ -167,4 +169,13 @@
 }
 .chatTools summary {
   cursor: pointer;
+}
+
+.embedded .answer {
+  border-color: transparent;
+  padding-inline: 2px;
+  line-height: 1.65;
+}
+.composer:focus-within {
+  border-color: #aaa4ec;
 }

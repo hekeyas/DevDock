@@ -54,10 +54,10 @@
 .field input {
   width: 100%;
   min-width: 0;
-  height: 36px;
+  height: 40px;
   padding: 6px 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 9px;
   background: var(--bgColor-default);
   color: var(--ink);
   font: inherit;
@@ -81,12 +81,12 @@
 .choices label {
   border: 1px solid var(--line);
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: 9px;
   cursor: pointer;
 }
 .choices label:has(:checked) {
-  border-color: var(--borderColor-accent-emphasis);
-  background: var(--bgColor-accent-muted);
+  border-color: var(--link);
+  background: var(--accent-soft);
 }
 .choices svg {
   color: var(--muted);
@@ -151,7 +151,7 @@
   font: inherit;
   resize: vertical;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 9px;
   color: var(--ink);
   background: var(--bgColor-default);
 }
@@ -211,7 +211,7 @@
 .markdown pre {
   padding: 12px;
   overflow: auto;
-  border-radius: 6px;
+  border-radius: 9px;
   background: var(--bg-soft);
 }
 .markdown img {

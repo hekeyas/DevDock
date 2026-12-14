@@ -3,7 +3,8 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from app.services.errors import DesktopError
+from app.services import agent_progress
+from app.services.errors import DesktopError, ToolBudgetExceeded
 
 
 @dataclass
@@ -22,7 +23,7 @@ class Toolset:
 
     def dispatch(self, name, argument):
         if len(self.calls) >= 10:
-            raise DesktopError("本轮工具调用已达上限，请缩小任务范围。", 429)
+            raise ToolBudgetExceeded()
         if (
             name not in self.tools
             or not isinstance(argument, str)
@@ -31,10 +32,16 @@ class Toolset:
             raise DesktopError("工具或参数不在本轮授权范围。", 403)
         record = {"tool": name, "ok": False}
         self.calls.append(record)
+        agent_progress.note(f"调用工具 {name}")
         try:
             result = self.tools[name].run(argument)
         except DesktopError as exc:
             # The model can recover from a bad path, using another eligible file.
+            agent_progress.note(f"{name} 返回错误")
             return {"error": str(exc)}
+        detail = ""
+        if name in {"read_file", "read_source", "page_requests", "trace_links"}:
+            detail = " · " + argument.replace("\n", "、")[:240]
+        agent_progress.note(f"{name} 已完成{detail}，等待模型继续")
         record["ok"] = True
         return result

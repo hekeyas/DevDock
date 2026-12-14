@@ -77,10 +77,18 @@ export function desktop<T>(path: string, init?: RequestInit) {
   });
 }
 
-export function sendDesktop<T>(path: string, data: unknown, method = "POST") {
+export function sendDesktop<T>(
+  path: string,
+  data: unknown,
+  method = "POST",
+  runId?: string,
+) {
   return desktop<T>(path, {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(runId ? { "X-DevDock-Run": runId } : {}),
+    },
     body: JSON.stringify(data),
   });
 }

@@ -1,0 +1,378 @@
+.wrap {
+  color: var(--ink);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.intro {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 22px;
+  background: white;
+}
+.intro button {
+  flex-shrink: 0;
+}
+.wrap h2 {
+  font-size: 19px;
+  margin: 3px 0 6px;
+  line-height: 1.4;
+}
+.wrap h3 {
+  font-size: 14px;
+  margin: 20px 0 8px;
+}
+.wrap p {
+  margin: 3px 0 6px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 27%) minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+}
+.grid nav {
+  border-right: 1px solid var(--line);
+  padding: 12px;
+}
+.grid .taskList {
+  max-height: 416px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.grid input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bgColor-default);
+  color: var(--ink);
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.grid nav button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  text-align: left;
+  padding: 9px 11px;
+  line-height: 1.5;
+}
+.count {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.grid nav button[aria-pressed="true"] .count {
+  color: inherit;
+}
+.refs > div {
+  margin-top: 12px;
+}
+.grid .refs button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.grid article {
+  padding: 18px 22px;
+  min-width: 0;
+}
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.grid .caption button {
+  font-size: 13px;
+  color: var(--link);
+  padding: 4px 9px;
+}
+.next div,
+.endpoints span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.next small {
+  display: block;
+  margin-top: 2px;
+}
+.endpoints {
+  margin-top: 10px;
+  max-height: 320px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.grid .endpoints button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  text-align: left;
+  line-height: 1.5;
+}
+.endpoints code {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  white-space: normal;
+  font-size: 12px;
+}
+.endpoints small {
+  flex: none;
+  color: var(--link);
+}
+.endpoints button:hover {
+  background: var(--accent-soft);
+}
+.wrap .next {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  margin: 8px 0;
+  text-align: left;
+  padding: 12px;
+  line-height: 1.6;
+}
+.next span {
+  font-size: 18px;
+  color: var(--link);
+  line-height: 1.2;
+}
+.next p,
+.note,
+.actions,
+.refs {
+  font-size: 13px;
+  color: var(--muted);
+}
+.next p {
+  margin: 4px 0 0;
+}
+.wrap summary {
+  cursor: pointer;
+}
+.refs {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.refs button {
+  display: block;
+  border: none;
+  text-align: left;
+  color: var(--link);
+  font: 12px/1.5 monospace;
+}
+.journey {
+  padding: 0 22px 18px;
+}
+.journey ol {
+  display: flex;
+  gap: 0;
+  padding: 0;
+  list-style: none;
+  margin: 14px 0 0;
+  counter-reset: steps;
+}
+.journey li {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  padding: 34px 16px 0 0;
+  counter-increment: steps;
+}
+.journey li:before {
+  content: counter(steps);
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  font-weight: 650;
+  font-size: 12px;
+  color: var(--link);
+}
+.journey p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.journey .step {
+  padding: 0;
+  color: var(--ink);
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-weight: 650;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.journey .step:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+.empty {
+  padding: 20px;
+}
+@media (max-width: 760px) {
+  .grid {
+    display: block;
+  }
+  .grid nav {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .grid .taskList {
+    max-height: 145px;
+  }
+  .journey ol,
+  .intro {
+    display: block;
+  }
+  .journey li {
+    padding: 0 0 12px 34px;
+  }
+}
+
+.journey h3 {
+  margin: 0;
+}
+.journey li:not(:last-child):after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: 30px;
+  right: 6px;
+  border-top: 1px dashed #c5bff0;
+}
+.grid nav {
+  background: #fafbfe;
+}
+.grid nav section small {
+  padding: 7px 9px 0;
+  font-weight: 600;
+}
+.grid nav button {
+  background: transparent;
+}
+.grid nav button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--link);
+  font-weight: 650;
+}
+.grid article {
+  scroll-margin: 16px;
+}
+.grid .previous {
+  font-size: 13px;
+  color: var(--link);
+  border: none;
+  padding: 0 0 8px;
+}
+.wrap .next {
+  border-radius: 10px;
+}
+.wrap .next:hover {
+  background: #f9f8ff;
+  border-color: #bdb6f3;
+}
+.intro small {
+  color: var(--link);
+  font-weight: 550;
+}
+@media (max-width: 760px) {
+  .journey li:not(:last-child):after {
+    top: 28px;
+    bottom: 4px;
+    left: 12px;
+    right: auto;
+    border-top: 0;
+    border-left: 1px dashed #c5bff0;
+  }
+  .intro,
+  .grid article {
+    padding: 15px;
+  }
+  .journey {
+    padding-inline: 15px;
+  }
+  .intro button {
+    margin-top: 6px;
+  }
+}
+.journey h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.journey .collapse {
+  border: none;
+  font-size: 12px;
+  padding: 4px 8px;
+  color: var(--link);
+  font-weight: 500;
+}
+
+.grid .switcher {
+  display: flex;
+  padding: 3px;
+  border-radius: 8px;
+  background: #eef0f7;
+  margin-bottom: 10px;
+}
+.grid .switcher button {
+  justify-content: center;
+  font-size: 13px;
+  padding: 5px 2px;
+  color: var(--muted);
+}
+.grid .switcher button[aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 3px #24325012;
+}
+.topic summary,
+.relatedTopic summary {
+  padding: 9px 10px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.topic summary span,
+.relatedTopic summary span {
+  float: right;
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.topic summary:hover,
+.relatedTopic summary:hover {
+  color: var(--link);
+}
+.grid .topic button {
+  padding-left: 23px;
+}
+.relatedTopic {
+  margin: 8px 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fafbfe;
+  padding: 2px 4px;
+}
+.relatedTopic .next {
+  margin: 3px 0;
+  background: white;
+}

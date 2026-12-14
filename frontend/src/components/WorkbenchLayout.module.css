@@ -23,38 +23,6 @@
   pointer-events: auto;
   cursor: grabbing;
 }
-.launcher {
-  position: absolute;
-  right: var(--right);
-  bottom: var(--bottom);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  height: 44px;
-  padding: 0 15px;
-  border: 1px solid var(--borderColor-emphasis);
-  border-radius: 24px;
-  background: var(--bgColor-emphasis, #25292e);
-  color: var(--fgColor-onEmphasis, white);
-  box-shadow: var(--shadow-floating-medium);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  pointer-events: auto;
-  transition:
-    opacity 140ms ease,
-    transform 140ms ease;
-}
-.launcher:hover {
-  transform: translateY(-2px);
-}
-.layer[data-open] .launcher {
-  pointer-events: none;
-  opacity: 0;
-  transform: scale(0.92);
-}
 .chat {
   position: absolute;
   right: clamp(
@@ -133,7 +101,7 @@
   width: 27px;
   height: 27px;
   border-radius: 8px;
-  background: var(--bgColor-emphasis);
+  background: var(--link);
   color: var(--fgColor-onEmphasis);
 }
 .chatHead h2 {
@@ -222,14 +190,6 @@
   .layer {
     --gutter: 8px;
   }
-  .launcher {
-    width: 46px;
-    height: 46px;
-    padding: 0;
-  }
-  .launcher span {
-    display: none;
-  }
   .chat {
     right: var(--right);
     bottom: var(--bottom);
@@ -240,8 +200,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .chat,
-  .launcher {
+  .chat {
     transition: none;
   }
 }

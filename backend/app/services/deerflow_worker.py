@@ -1,6 +1,7 @@
 """One isolated embedded DeerFlow graph. The host supplies scoped tools/context."""
 
 import json
+import subprocess
 import sys
 from collections.abc import Callable
 from threading import Lock
@@ -21,7 +22,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import PrivateAttr
 
 from app.services import agent_model, agent_settings
-from app.services.errors import DesktopError
+from app.services.errors import DesktopError, ToolBudgetExceeded
 
 
 class DockModel(BaseChatModel):
@@ -166,9 +167,15 @@ if __name__ == "__main__":
     try:
         output = {"data": invoke(json.loads(sys.stdin.readline()))}
     except GraphRecursionError:
-        output = {"error": "本轮工具调用已达上限，请缩小任务范围。", "status": 429}
+        output = {
+            "error": str(ToolBudgetExceeded()),
+            "status": 429,
+            "budget_exceeded": True,
+        }
     except DesktopError as exc:
         output = {"error": str(exc), "status": exc.status}
+    except (subprocess.TimeoutExpired, TimeoutError):
+        output = {"error": "模型响应超时，请重试或缩小分析范围。", "status": 504}
     except Exception:
         output = {
             "error": "DeerFlow 调用失败，请检查模型响应及本机运行环境。",

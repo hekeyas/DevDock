@@ -11,7 +11,7 @@
   align-items: center;
   gap: 14px;
   flex: none;
-  min-height: 43px;
+  min-height: 48px;
   padding: 5px clamp(10px, 2vw, 24px);
   border-bottom: 1px solid var(--line);
   background: var(--bg-soft);
@@ -49,8 +49,8 @@
   padding: 4px 8px;
   font-family: inherit;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--button-default-bgColor-rest, #f6f8fa);
+  border-radius: 8px;
+  background: white;
   color: var(--ink);
   cursor: pointer;
 }

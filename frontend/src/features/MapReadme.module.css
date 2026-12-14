@@ -1,0 +1,251 @@
+.dialog {
+  width: min(870px, 96vw);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 20px 80px #16183530;
+  font-size: 14px;
+}
+.dialog::backdrop {
+  background: #151b3461;
+}
+.layout {
+  display: flex;
+  flex-direction: column;
+  max-height: 93dvh;
+}
+.top,
+.bottom,
+.tools,
+.options,
+.check,
+.top strong,
+.bottom button,
+.options label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.top,
+.tools,
+.options {
+  justify-content: space-between;
+}
+.top,
+.bottom {
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.top strong {
+  font-size: 16px;
+}
+.top button,
+.toggle button,
+.tools button {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--muted);
+  padding: 6px;
+}
+.top button {
+  line-height: 1;
+}
+.top button:hover,
+.toggle button:hover {
+  color: var(--ink);
+}
+.content {
+  padding: 18px 22px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.options {
+  flex-wrap: wrap;
+}
+.toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  background: var(--bg-soft);
+  border-radius: 9px;
+  padding: 4px;
+}
+.toggle button {
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.toggle button[aria-pressed="true"] {
+  background: white;
+  color: var(--link);
+  font-weight: 600;
+  box-shadow: 0 1px 4px #18123c19;
+}
+.options label {
+  color: var(--muted);
+  font-size: 13px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.options select {
+  font-size: 14px;
+  color: var(--ink);
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+  width: 195px;
+  min-width: 0;
+}
+.note {
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 9px 0 0;
+  color: var(--muted);
+}
+.frame {
+  display: block;
+  width: 100%;
+  height: clamp(300px, 54dvh, 640px);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.address {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.address input {
+  flex: 1;
+  min-width: min(100%, 220px);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 7px 10px;
+  color: var(--ink);
+}
+.address small {
+  color: #b3243b;
+}
+.tools {
+  margin: 11px 0 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.tools button {
+  color: var(--link);
+  font-size: 13px;
+}
+.card {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.code {
+  width: 100%;
+  height: clamp(215px, 39vh, 420px);
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--bg-soft);
+  color: var(--ink);
+  font:
+    13px/1.6 ui-monospace,
+    monospace;
+}
+.table {
+  margin-top: 7px;
+  border-bottom: 1px solid var(--line);
+}
+.table summary {
+  cursor: pointer;
+  padding: 6px 2px 10px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.table div {
+  max-height: 250px;
+  overflow: auto;
+}
+.table table {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: collapse;
+}
+.table :is(th, td) {
+  padding: 7px 12px;
+  text-align: left;
+  border: 1px solid var(--line);
+  min-width: 96px;
+  overflow-wrap: anywhere;
+}
+.table th {
+  background: var(--bg-soft);
+  position: sticky;
+  top: 0;
+}
+.table td:last-child {
+  min-width: 210px;
+}
+.check {
+  margin: 14px 0 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+.check input {
+  margin: 0;
+  accent-color: var(--link);
+}
+.bottom {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.bottom span {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--link);
+}
+@media (max-width: 600px) {
+  .toggle button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .content,
+  .top,
+  .bottom {
+    padding: 12px;
+  }
+  .bottom span:not(:empty) {
+    width: 100%;
+  }
+  .bottom span:empty {
+    display: none;
+  }
+  .options label {
+    width: 100%;
+  }
+  .options select {
+    flex: 1;
+  }
+  .bottom button {
+    padding: 6px 9px;
+    gap: 5px;
+  }
+  .dialog {
+    width: calc(100vw - 16px);
+  }
+}

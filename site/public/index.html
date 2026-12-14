@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DevDock · 功能图谱与本地 Git 工作台</title>
+    <meta
+      name="description"
+      content="DevDock 从仓库源码生成一张可编辑的功能图谱。点选一个功能，查看它与其他功能的关系，跳到相关代码，或将图谱分享给 README 读者。"
+    />
+    <meta name="theme-color" content="#fafaff" />
+    <link rel="icon" href="./mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./site.css" />
+    <script src="./site.js" defer></script>
+  </head>
+  <body id="home">
+    <header class="bar">
+      <div class="wrap row">
+        <a href="#home" class="brand"
+          ><img src="./mark.svg" width="32" height="32" alt="" />DevDock</a
+        >
+        <nav aria-label="站点导航">
+          <a href="#play">功能图谱</a><a href="#features">使用示例</a
+          ><a href="#install">本地安装</a><a href="#faq">常见问题</a>
+        </nav>
+        <a
+          class="btn github"
+          href="https://github.com/hekeyas/DevDock"
+          target="_blank"
+          rel="noreferrer"
+          ><svg class="icon" aria-hidden="true">
+            <use href="./icons.svg#MarkGithub" />
+          </svg>
+          GitHub
+          <svg class="icon" aria-hidden="true">
+            <use href="./icons.svg#ArrowUpRight" /></svg
+        ></a>
+        <button class="menu" aria-expanded="false" aria-label="导航菜单">
+          菜单
+          <svg class="icon" aria-hidden="true">
+            <use href="./icons.svg#ChevronDown" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="hero" id="play">
+        <div class="wrap top">
+          <div class="intro">
+            <div class="eyebrow"><span></span>功能图谱与本地 Git 工作台</div>
+            <h1>改一个功能，<br />会影响<span>什么？</span></h1>
+            <p>
+              DevDock 从源码生成一张可编辑的功能图谱。<span
+                >点选一个功能，沿着关联找到相关流程和代码。</span
+              >
+            </p>
+            <div class="actions">
+              <a class="btn primary" href="#install"
+                ><svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#Terminal" />
+                </svg>
+                安装指南
+                <svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#ArrowRight" /></svg
+              ></a>
+              <a
+                class="btn"
+                href="https://github.com/hekeyas/DevDock"
+                target="_blank"
+                rel="noreferrer"
+                ><svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#MarkGithub" />
+                </svg>
+                查看源码</a
+              >
+            </div>
+            <div class="repo-url">
+              <svg class="icon" aria-hidden="true">
+                <use href="./icons.svg#Repo" />
+              </svg>
+              <a
+                href="https://github.com/hekeyas/DevDock"
+                target="_blank"
+                rel="noreferrer"
+                >github.com/hekeyas/DevDock</a
+              >
+              <button
+                aria-label="复制仓库地址"
+                title="复制仓库地址"
+                data-copy="repo"
+              >
+                <svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#Copy" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="window" id="graph">
+            <div class="titlebar">
+              <div class="dots" aria-hidden="true"><b></b><b></b><b></b></div>
+              <span
+                ><svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#Repo" />
+                </svg>
+                DevDock
+                <svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#ChevronRight" />
+                </svg>
+                功能图谱示例</span
+              >
+              <button id="reset" title="回到项目脉络图" aria-label="重置图谱">
+                <svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#Sync" />
+                </svg>
+              </button>
+            </div>
+            <div class="canvas">
+              <div class="mapbar">
+                <span>点击两侧功能，切换图谱中心</span
+                ><button id="back" disabled>
+                  <svg class="icon" aria-hidden="true">
+                    <use href="./icons.svg#ArrowLeft" />
+                  </svg>
+                  上一步
+                </button>
+              </div>
+              <div class="chart">
+                <svg class="lines" aria-hidden="true"></svg>
+                <div class="column" id="upstream" aria-label="上游功能"></div>
+                <div id="center" aria-live="polite"></div>
+                <div class="column" id="downstream" aria-label="下游功能"></div>
+              </div>
+              <noscript>请启用 JavaScript 体验功能切换。</noscript>
+            </div>
+            <div class="description">
+              <div>
+                <strong id="node-title">项目脉络图</strong>
+                <span id="node-text"
+                  >左侧是前一步用到的功能，右侧是接下来可以做的事。</span
+                >
+              </div>
+              <label class="switcher" title="切换中心功能"
+                >切换功能
+                <svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#ChevronDown" /></svg
+                ><select id="nodes" aria-label="切换中心功能"></select
+              ></label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap section" id="features">
+        <div class="label">01 <i></i> 使用示例</div>
+        <h2>为什么搜不到这条笔记？</h2>
+        <p class="scenario">
+          明明有一条叫「周报」的笔记，复制标题去搜索却没有结果。跟着下面三步，看看问题出在哪儿。
+        </p>
+        <div class="tour">
+          <div class="steps" aria-label="功能演示">
+            <button data-view="repo" aria-pressed="true">
+              <svg class="icon" aria-hidden="true">
+                <use href="./icons.svg#RepoClone" /></svg
+              ><span
+                ><b>打开笔记项目</b
+                ><small
+                  >查看新增搜索功能的那次提交，找到笔记列表和搜索接口所在的文件。</small
+                ></span
+              >
+            </button>
+            <button data-view="trace" aria-pressed="false">
+              <svg class="icon" aria-hidden="true">
+                <use href="./icons.svg#Workflow" /></svg
+              ><span
+                ><b>跟着搜索请求查原因</b
+                ><small
+                  >从输入框追到后端接口，发现复制时多带的一个空格也参与了标题匹配。</small
+                ></span
+              >
+            </button>
+            <button data-view="diff" aria-pressed="false">
+              <svg class="icon" aria-hidden="true">
+                <use href="./icons.svg#CodeReview" /></svg
+              ><span
+                ><b>审阅 AI 建议的改动</b
+                ><small
+                  >请项目 Agent
+                  在搜索前去掉首尾空格。对照修改前后的代码，确认后再写入本地文件。</small
+                ></span
+              >
+            </button>
+          </div>
+          <div class="mock" aria-live="polite">
+            <div class="mock-head">
+              <svg class="icon" aria-hidden="true">
+                <use href="./icons.svg#Repo" />
+              </svg>
+              <b>demo / notes</b
+              ><span
+                ><svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#GitBranch" />
+                </svg>
+                main</span
+              >
+            </div>
+            <div id="repo" class="screen">
+              <div class="line">
+                <b>本地仓库</b><span class="good">已就绪</span>
+              </div>
+              <div class="filelist">
+                <p>
+                  <svg class="icon" aria-hidden="true">
+                    <use href="./icons.svg#FileCode" />
+                  </svg>
+                  frontend/src/Notes.tsx <span>笔记列表</span>
+                </p>
+                <p>
+                  <svg class="icon" aria-hidden="true">
+                    <use href="./icons.svg#FileCode" />
+                  </svg>
+                  backend/routes/notes.py <span>笔记接口</span>
+                </p>
+                <p>
+                  <svg class="icon" aria-hidden="true">
+                    <use href="./icons.svg#Book" />
+                  </svg>
+                  README.md <span>项目说明</span>
+                </p>
+              </div>
+              <p class="meta">
+                <svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#History" />
+                </svg>
+                最近提交　支持按标题搜索笔记
+              </p>
+            </div>
+            <div id="trace" class="screen" hidden>
+              <div class="line">
+                <b>搜索「周报 」</b><span>末尾多了一个空格</span>
+              </div>
+              <div class="chain">
+                <p><b>读取搜索框内容</b><code>Notes.tsx · 24</code></p>
+                <p><b>原样发送关键词</b><code>q=周报%20</code></p>
+                <p><b>未匹配到「周报」</b><code>notes.py · 31</code></p>
+              </div>
+            </div>
+            <div id="diff" class="screen" hidden>
+              <div class="line"><b>在发送请求前去掉首尾空格</b></div>
+              <p class="meta">
+                <svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#FileDiff" />
+                </svg>
+                frontend/src/Notes.tsx
+              </p>
+              <pre
+                class="diff"
+              ><span>  function search(input) {</span><del>-   return getNotes(input)</del><ins>+   return getNotes(input.trim())</ins><span>  }</span></pre>
+              <p class="meta">
+                <svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#Check" />
+                </svg>
+                1 个文件有改动 · 等待你确认
+              </p>
+            </div>
+          </div>
+        </div>
+        <p class="hint">
+          这里用笔记项目演示一次修改。在本地工作台，你可以编辑和保存自己的功能图谱，再把它放进
+          <a
+            href="https://github.com/hekeyas/DevDock#在-github-readme-中展示"
+            target="_blank"
+            rel="noreferrer"
+            >项目 README</a
+          >。
+        </p>
+      </section>
+
+      <section id="install" class="setup">
+        <div class="wrap section install-grid">
+          <div>
+            <div class="label">02 <i></i> 本地安装</div>
+            <h2>启动 DevDock</h2>
+            <p>
+              在 macOS 或 Linux
+              上备好这些工具，然后打开终端，依次运行安装和启动命令。
+            </p>
+            <ul class="requirements">
+              <li>
+                <svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#Check" />
+                </svg>
+                Git、GitHub CLI、Make
+              </li>
+              <li>
+                <svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#Check" />
+                </svg>
+                Node.js 22、pnpm 10.26.2
+              </li>
+              <li>
+                <svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#Check" />
+                </svg>
+                Python 3.12 或 3.13、uv
+              </li>
+              <li>
+                <svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#Check" />
+                </svg>
+                PostgreSQL 16 命令行工具
+              </li>
+            </ul>
+            <a
+              class="plain"
+              href="https://github.com/hekeyas/DevDock#readme"
+              target="_blank"
+              rel="noreferrer"
+              >查看完整安装说明
+              <svg class="icon" aria-hidden="true">
+                <use href="./icons.svg#ArrowUpRight" /></svg
+            ></a>
+          </div>
+          <div>
+            <div class="terminal">
+              <div>
+                <svg class="icon" aria-hidden="true">
+                  <use href="./icons.svg#Terminal" />
+                </svg>
+                终端
+                <button data-copy="commands">
+                  <svg class="icon" aria-hidden="true">
+                    <use href="./icons.svg#Copy" />
+                  </svg>
+                  复制命令
+                </button>
+              </div>
+              <pre><code id="commands">git clone https://github.com/hekeyas/DevDock.git
+cd DevDock
+make install
+make dev</code></pre>
+            </div>
+            <p class="after">
+              首次安装会下载内置编辑器。启动后，在浏览器中打开
+              <code>http://localhost:3100</code>。回到终端按 <kbd>Ctrl</kbd> +
+              <kbd>C</kbd> 即可停止服务。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap section faq" id="faq">
+        <div>
+          <div class="label">03 <i></i> 常见问题</div>
+          <h2>仓库、AI 与数据</h2>
+        </div>
+        <div>
+          <details>
+            <summary>能直接打开电脑上的项目吗？</summary>
+            <p>
+              可以。在「导入仓库」中选择已有的 Git 仓库或 Git
+              worktree，无需重新克隆。保存文件或应用补丁时，改动会写入你选中的目录。
+            </p>
+          </details>
+          <details>
+            <summary>如何启用项目 Agent？</summary>
+            <p>
+              先按
+              <a
+                href="https://github.com/hekeyas/DevDock#设置"
+                rel="noreferrer"
+                target="_blank"
+                >仓库配置说明</a
+              >
+              准备 DeerFlow 运行环境。默认使用本机已登录的 Codex
+              CLI，也可以在设置中选择其他模型服务。
+            </p>
+          </details>
+          <details>
+            <summary>使用 AI 时，代码会离开我的电脑吗？</summary>
+            <p>
+              使用远程模型时，Agent
+              会把回答问题所需的源码片段发送给你选择的模型服务。处理私有项目之前，请先确认团队允许向该服务发送哪些代码。
+            </p>
+          </details>
+          <details>
+            <summary>需要自己创建数据库吗？</summary>
+            <p>
+              默认由 <code>make dev</code> 在项目的
+              <code>.local</code> 目录中创建并管理数据库。要使用已有的
+              PostgreSQL，请在启动前设置 <code>DATABASE_URL</code>，指向为
+              DevDock 单独准备的数据库。
+            </p>
+          </details>
+          <details>
+            <summary>在这个页面试用图谱，会读取我的仓库吗？</summary>
+            <p>
+              不会。这里的图谱用 DevDock
+              自身的功能做演示，无需登录或上传代码。要查看你自己的项目，请在本地启动
+              DevDock，再导入仓库。
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap row">
+        <a href="#home" class="brand"
+          ><img src="./mark.svg" alt="" width="25" height="25" /> DevDock</a
+        ><a
+          href="https://github.com/hekeyas/DevDock"
+          rel="noreferrer"
+          target="_blank"
+          >hekeyas / DevDock
+          <svg class="icon" aria-hidden="true">
+            <use href="./icons.svg#ArrowUpRight" /></svg></a
+        ><a href="#home">回到顶部 ↑</a>
+      </div>
+    </footer>
+    <div role="status" class="toast" hidden></div>
+    <dialog id="manual">
+      <p>选中并复制以下内容</p>
+      <textarea readonly aria-label="待复制内容"></textarea
+      ><button class="btn" type="button">关闭</button>
+    </dialog>
+  </body>
+</html>

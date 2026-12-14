@@ -14,6 +14,8 @@ import {
   OrganizationIcon,
   PulseIcon,
   RepoIcon,
+  WorkflowIcon,
+  PlusIcon,
   SearchIcon,
   SyncIcon,
   XIcon,
@@ -36,6 +38,21 @@ import { LoadingState } from "@/components/LoadingState";
 import { LinkPending } from "@/components/LinkPending";
 import c from "./RepositoryGroups.module.css";
 import s from "./Dock.module.css";
+
+const languageColors: Record<string, string> = {
+  TypeScript: "#3178c6",
+  JavaScript: "#d7a719",
+  Vue: "#319577",
+  Python: "#3978ac",
+  Java: "#bd7241",
+  "C++": "#ca5384",
+  HTML: "#e0613c",
+  CSS: "#7351bb",
+  Go: "#159eba",
+  Rust: "#ac6240",
+  Swift: "#ef7441",
+  Kotlin: "#9060e1",
+};
 
 function RepoTitle({ row }: { row: GitHubRepo | Checkout }) {
   const [owner, repo] = row.full_name.split("/");
@@ -67,7 +84,7 @@ function RepoTitle({ row }: { row: GitHubRepo | Checkout }) {
 }
 
 type Repository = GitHubRepo | Checkout;
-type GroupBy = "owner" | "language" | "status";
+type GroupBy = "none" | "owner" | "language" | "status";
 interface RepositoryGroup {
   name: string;
   rows: Repository[];
@@ -75,6 +92,7 @@ interface RepositoryGroup {
 }
 
 const groupLabels = {
+  none: "不分组",
   owner: "所有者",
   language: "主要语言",
   status: "克隆状态",
@@ -93,6 +111,7 @@ const statusLabels: Record<Checkout["status"], string> = {
 };
 
 function groupName(row: Repository, by: GroupBy) {
+  if (by === "none") return "本地项目";
   if (by === "language" && "language" in row)
     return row.language || "未标注语言";
   if (by === "status" && "status" in row)
@@ -119,7 +138,12 @@ function groupRepositories(
     if (access !== "all" && row.visibility !== access) continue;
     const extra =
       "description" in row ? [row.description, row.language] : [row.directory];
-    if ([row.full_name, ...extra].join(" ").toLowerCase().includes(query))
+    if (
+      [row.full_name, ...extra]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.startsWith("~/") ? query.slice(1) : query)
+    )
       group.rows.push(row);
   }
   return [...groups.values()].sort(
@@ -150,7 +174,9 @@ function RepositoryRow({
         {cloud?.description && <p>{cloud.description}</p>}
         {disk ? (
           <>
-            <code className={s.directory}>{disk.directory}</code>
+            <code className={s.directory} title={disk.directory}>
+              {disk.directory.replace(/^\/(?:Users|home)\/[^/]+\//, "~/")}
+            </code>
             <small className={s.checkoutStatus} data-status={disk.status}>
               {disk.message}
               {working(disk) && disk.percent !== null
@@ -163,7 +189,9 @@ function RepositoryRow({
             <div className={s.meta}>
               {cloud.language && (
                 <span>
-                  <i />
+                  <i
+                    style={{ backgroundColor: languageColors[cloud.language] }}
+                  />
                   {cloud.language}
                 </span>
               )}
@@ -179,19 +207,33 @@ function RepositoryRow({
         )}
       </div>
       {(imported && imported.status !== "failed") || disk ? (
-        <>
-          <Link className={s.button} href={"/local/" + row.id}>
-            {imported?.status === "ready" ? "打开仓库" : "查看任务"}
+        <div className={s.rowActions}>
+          {disk?.status === "ready" && (
+            <Link className={s.button} href={"/local/" + row.id + "/map"}>
+              <WorkflowIcon size={15} />
+              图谱
+              <LinkPending />
+            </Link>
+          )}
+          <Link
+            className={disk?.status === "ready" ? s.primary : s.button}
+            href={"/local/" + row.id}
+          >
+            {(disk ?? imported)?.status === "ready"
+              ? disk
+                ? "工作区"
+                : "打开仓库"
+              : "查看任务"}
             <ArrowRightIcon size={14} />
             <LinkPending />
           </Link>
           {disk?.status === "ready" && (
             <Link className={s.button} href={"/local/" + row.id + "/editor"}>
-              <CodeIcon size={15} /> 打开编辑器
+              <CodeIcon size={15} /> 编辑器
               <LinkPending />
             </Link>
           )}
-        </>
+        </div>
       ) : (
         <button
           className={s.button}
@@ -226,17 +268,24 @@ function RepositoryList({
   const searchInput = useRef<HTMLInputElement>(null);
   const [access, setAccess] = useState("all");
   const [limit, setLimit] = useState(30);
-  const defaultGrouping = local ? "owner" : "language";
-  const modes: GroupBy[] = local ? ["owner", "status"] : ["language", "owner"];
+  const defaultGrouping = local ? "none" : "language";
+  const modes: GroupBy[] = local
+    ? ["none", "owner", "status"]
+    : ["language", "owner"];
   const grouping =
-    modes.find((mode) => mode === params.get("group")) ?? defaultGrouping;
+    modes.find((mode) => mode === params.get("group")) ??
+    (local && params.has("category") ? "owner" : defaultGrouping);
   const GroupIcon = {
+    none: RepoIcon,
     owner: OrganizationIcon,
     language: CodeIcon,
     status: PulseIcon,
   }[grouping];
   const groups = groupRepositories(source ?? [], grouping, search, access);
-  const category = params.get("category") ?? "";
+  const category = grouping === "none" ? "" : (params.get("category") ?? "");
+  const [expanded, setExpanded] = useState(false);
+  const filtering =
+    access !== "all" || !!category || grouping !== defaultGrouping;
   const matches = groups.filter(
     (group) => !category || group.name === category,
   );
@@ -273,10 +322,10 @@ function RepositoryList({
     setLimit(30);
   }
 
-  function clearFilters() {
+  function clearFilters(by: GroupBy = grouping) {
     setSearch("");
     setAccess("all");
-    selectCategory(grouping, "");
+    selectCategory(by, "");
   }
 
   return (
@@ -288,7 +337,9 @@ function RepositoryList({
             <input
               ref={searchInput}
               aria-label="搜索仓库"
-              placeholder="搜索仓库…"
+              placeholder={
+                local ? "搜索本地仓库或路径" : "搜索仓库、语言或描述"
+              }
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -310,6 +361,33 @@ function RepositoryList({
               </button>
             )}
           </div>
+          <button
+            className={s.button}
+            aria-expanded={expanded}
+            aria-controls="repo-options"
+            onClick={() => setExpanded(!expanded)}
+          >
+            <FilterIcon size={15} />
+            筛选{filtering ? " · 已启用" : ""}
+          </button>
+          {filtering && (
+            <button
+              className={s.linkButton}
+              onClick={() => {
+                clearFilters(defaultGrouping);
+              }}
+            >
+              重置
+            </button>
+          )}
+        </div>
+        <div
+          className={c.toolbar}
+          id="repo-options"
+          hidden={!expanded}
+          role="group"
+          aria-label="仓库分类"
+        >
           <RepositoryFilterMenu
             className={c.visibility}
             label="可见性"
@@ -324,13 +402,7 @@ function RepositoryList({
               setLimit(30);
             }}
           />
-        </div>
-
-        <div className={c.toolbar} role="group" aria-label="仓库分类">
-          <span className={c.label}>
-            <FilterIcon size={15} />
-            分组
-          </span>
+          <span className={c.label}>分组</span>
           <div className={c.modes} role="group" aria-label="分组方式">
             {modes.map((mode) => (
               <button
@@ -342,14 +414,16 @@ function RepositoryList({
               </button>
             ))}
           </div>
-          <RepositoryFilterMenu
-            className={c.category}
-            label="选择分类"
-            value={category}
-            options={categoryOptions}
-            disabled={loading}
-            onChange={(value) => selectCategory(grouping, value)}
-          />
+          {grouping !== "none" && (
+            <RepositoryFilterMenu
+              className={c.category}
+              label="选择分类"
+              value={category}
+              options={categoryOptions}
+              disabled={loading}
+              onChange={(value) => selectCategory(grouping, value)}
+            />
+          )}
         </div>
       </div>
       {selection && root && (
@@ -370,7 +444,13 @@ function RepositoryList({
             <RepoIcon size={16} />
             仓库{source && <span className={s.count}>{matchCount}</span>}
           </span>
-          <small>{local ? "组内按最近添加" : "组内按最近推送"}</small>
+          <small>
+            {local
+              ? grouping !== "none"
+                ? "组内按最近添加"
+                : "最近添加在前"
+              : "组内按最近推送"}
+          </small>
         </header>
         {loading && <LoadingState label="正在读取仓库…" rows={3} />}
         {source && !matchCount && (
@@ -389,7 +469,7 @@ function RepositoryList({
               </Link>
             )}
             {source.length > 0 && (
-              <button className={s.linkButton} onClick={clearFilters}>
+              <button className={s.linkButton} onClick={() => clearFilters()}>
                 清除筛选
               </button>
             )}
@@ -398,14 +478,20 @@ function RepositoryList({
         {page.map(({ group, visible }) => (
           <section
             key={group.name}
-            aria-label={groupLabels[grouping] + " " + group.name}
+            aria-label={
+              grouping === "none"
+                ? group.name
+                : groupLabels[grouping] + " " + group.name
+            }
             className={c.group}
           >
-            <h2>
-              <GroupIcon size={16} />
-              {group.name}
-              <span>{group.rows.length}</span>
-            </h2>
+            {grouping !== "none" && (
+              <h2>
+                <GroupIcon size={16} />
+                {group.name}
+                <span>{group.rows.length}</span>
+              </h2>
+            )}
             {visible.map((row) => (
               <RepositoryRow
                 key={row.id}
@@ -460,22 +546,26 @@ export function Dashboard({ local = false }: { local?: boolean }) {
       <div className={s.heading}>
         <div>
           <h1>{local ? "本地仓库" : "GitHub 仓库"}</h1>
-          <p>
-            {local ? "打开已克隆的项目，查看工作区和提交历史。" : "请选择仓库"}
-          </p>
         </div>
-        <button
-          className={s.button}
-          onClick={refresh}
-          disabled={fetching}
-          aria-label="刷新仓库列表"
-        >
-          <SyncIcon
-            size={15}
-            className={fetching ? "is-spinning" : undefined}
-          />
-          {fetching ? "刷新中" : "刷新"}
-        </button>
+        <div className={s.headActions}>
+          <button
+            className={s.button}
+            onClick={refresh}
+            disabled={fetching}
+            aria-label="刷新仓库列表"
+          >
+            <SyncIcon
+              size={15}
+              className={fetching ? "is-spinning" : undefined}
+            />
+            <span>{fetching ? "刷新中" : "刷新"}</span>
+          </button>
+          <Link className={s.primary} href={local ? "/import" : "/new"}>
+            <PlusIcon size={16} />
+            {local ? "导入仓库" : "新建仓库"}
+            <LinkPending />
+          </Link>
+        </div>
       </div>
       {!local && account.isPending && (
         <LoadingState label="正在检查本机 GitHub 登录…" rows={3} />

@@ -1,9 +1,33 @@
-:root {
-  --ink: var(--fgColor-default, #1f2328);
-  --muted: var(--fgColor-muted, #59636e);
-  --line: var(--borderColor-default, #d1d9e0);
-  --bg-soft: var(--bgColor-muted, #f6f8fa);
-  --link: var(--fgColor-accent, #0969da);
+html[data-color-mode],
+body {
+  --ink: #20243a;
+  --muted: #626d83;
+  --line: #dfe3ed;
+  --bg-soft: #f5f6fb;
+  --link: #5248bd;
+  --accent-soft: #eeecff;
+  --fgColor-accent: var(--link);
+  --bgColor-accent-emphasis: var(--link);
+  --bgColor-accent-muted: var(--accent-soft);
+  --borderColor-accent-muted: #dcd8fa;
+  --borderColor-muted: #e9ebf2;
+  --borderColor-default: var(--line);
+  --focus-outline-color: #655bd2;
+  --button-primary-bgColor-rest: #584dc7;
+  --button-primary-bgColor-hover: #453ba8;
+  --button-primary-borderColor-rest: #5144bf;
+  --button-default-borderColor-rest: var(--line);
+  --button-default-fgColor-rest: var(--ink);
+  --button-default-bgColor-rest: white;
+  --button-default-bgColor-hover: var(--bg-soft);
+  --underlineNav-borderColor-active: var(--link);
+}
+:where(select, textarea) {
+  font-family: inherit;
+}
+:where(summary, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-outline-color);
+  outline-offset: 2px;
 }
 * {
   box-sizing: border-box;
@@ -14,8 +38,13 @@
   scrollbar-width: thin;
   scrollbar-color: var(--borderColor-default, #c5cbd1) transparent;
 }
-@media (hover:hover) {
-  :is([data-dock-layout] > main, [data-dock-layout] > aside, #devdock-agent-window [role="log"], [aria-label="编辑器工作区更改"]):hover {
+@media (hover: hover) {
+  :is(
+    [data-dock-layout] > main,
+    [data-dock-layout] > aside,
+    #devdock-agent-window [role="log"],
+    [aria-label="编辑器工作区更改"]
+  ):hover {
     scrollbar-color: var(--borderColor-emphasis, #818b98) transparent;
   }
 }

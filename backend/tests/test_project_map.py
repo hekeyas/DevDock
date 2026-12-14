@@ -44,6 +44,35 @@ class ProjectMapTest(unittest.TestCase):
         with self.assertRaises(DesktopError):
             project_map.excerpt(self.root, ".env.py", 1, graph["version"])
 
+    def test_static_site_overview_groups_files_and_summarizes_home(self):
+        (self.root / "styles").mkdir()
+        (self.root / "styles/site.css").write_text("body {}")
+        (self.root / "index.html").write_text(
+            '<title>个人主页</title><a href="about.html">简介</a>\n'
+            '<link rel="stylesheet" href="styles/site.css"><script src="missing.js"></script>'
+        )
+        (self.root / "about.html").write_text("<h1>简介</h1>")
+        graph = project_map.build(self.root)
+        overview = graph["overview"]
+        self.assertIn("个人主页", overview["description"])
+        self.assertIn("1 个站内页面", overview["description"])
+        self.assertEqual(overview["entries"][0], "index.html")
+        modules = {m["id"]: m["files"] for m in overview["modules"]}
+        self.assertEqual(modules[":pages"], ["about.html", "index.html"])
+        self.assertIn(
+            {"source": ":pages", "target": "styles", "count": 1, "kinds": ["引用样式"]},
+            overview["links"],
+        )
+        self.assertFalse(any(e["target"] == "missing.js" for e in graph["edges"]))
+        self.assertEqual(
+            project_map.excerpt(self.root, "index.html", 2, graph["version"])["start"],
+            1,
+        )
+        (self.root / "README.md").write_text("# Example\n\n这是仓库简介。")
+        updated = project_map.build(self.root)
+        self.assertEqual(updated["overview"]["description"], "这是仓库简介。")
+        self.assertNotEqual(graph["version"], updated["version"])
+
     def test_node_context_patch_apply_and_version_change(self):
         graph = project_map.build(self.root)
         node_id = "helper.py#message"

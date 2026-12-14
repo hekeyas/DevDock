@@ -2,6 +2,7 @@
 
 import type { GraphTarget } from "./ProjectMap";
 import { usePathname } from "next/navigation";
+import { AgentProgress } from "./AgentProgress";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -597,8 +598,11 @@ function ScopedConsole({
     enabled: false,
   }).data;
   const [text, setText] = useState("");
+  const [runId, setRunId] = useState("");
   const ask = useMutation({
     mutationFn: async (args: AgentMessage) => {
+      const run = crypto.randomUUID();
+      setRunId(run);
       let current: Chat | undefined = detail.data;
       if (!current) {
         current = await desktop<Chat>("/agents/chats" + suffix, {
@@ -638,6 +642,8 @@ function ScopedConsole({
           use_memory: flags.read,
           suggest_memory: flags.suggest,
         },
+        "POST",
+        run,
       );
       return { result, current };
     },
@@ -855,15 +861,7 @@ function ScopedConsole({
           </article>
         ))}
 
-        {ask.isPending && (
-          <LoadingState
-            label={
-              id === undefined
-                ? "正在分析工作台操作…"
-                : "正在阅读项目并整理结果…"
-            }
-          />
-        )}
+        {ask.isPending && <AgentProgress runId={runId} />}
         {ask.error && (
           <Problem
             message={ask.error.message}

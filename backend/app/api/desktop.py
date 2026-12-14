@@ -1,3 +1,4 @@
+import hashlib
 import asyncio
 import json
 import os
@@ -20,6 +21,7 @@ from app.db.models import ChatExchange, DesktopSetting, GitCheckout
 from app.db.session import Session
 from app.services import (
     agent_model,
+    agent_progress,
     model_catalog,
     chat_context,
     project_preferences,
@@ -29,7 +31,10 @@ from app.services import (
     page_skills,
     project_agent,
     project_map,
+    map_agent,
+    map_edits,
     repository_draft,
+    repository_links,
     workbench_agent,
 )
 from app.services.directory_picker import pick_directory
@@ -192,6 +197,19 @@ def lock_checkout(db, repo_id: int):
         raise DesktopError("有其他 Git 操作正在运行，请稍后重试。", 409)
 
 
+async def track_agent(request: Request):
+    key = request.headers.get("x-devdock-run")
+    if key and not re.fullmatch(r"[0-9a-f-]{36}", key):
+        raise DesktopError("无效运行编号。", 422)
+    with agent_progress.track(key):
+        yield
+
+
+@router.get("/agents/progress/{run_id}")
+def agent_run_progress(run_id: str):
+    return agent_progress.status(run_id)
+
+
 @router.get("/account")
 def account():
     return github.account()
@@ -311,7 +329,7 @@ def accept_memory(repo_id: int, chat_id: str, position: int):
     return {"saved": True}
 
 
-@router.post("/agents/workbench")
+@router.post("/agents/workbench", dependencies=[Depends(track_agent)])
 def workbench_request(data: PageAgentRequest):
     skill = page_skills.load(data.page)
     skill.check(data.version)
@@ -355,11 +373,190 @@ def workbench_request(data: PageAgentRequest):
     return execute([turn.model_dump() for turn in data.history])
 
 
+@router.get("/checkouts/{repo_id}/map/repositories")
+def related_repositories(repo_id: int):
+    with Session() as db:
+        ready_directory(db, repo_id)
+        rows = db.scalars(select(GitCheckout).where(GitCheckout.status == "ready"))
+        repos = [checkout_view(row) for row in rows]
+    return repository_links.related(repo_id, repos)
+
+
 @router.get("/checkouts/{repo_id}/map")
 def checkout_map(repo_id: int):
     with Session() as db:
         root = ready_directory(db, repo_id)
-    return project_map.build(root)
+    index = project_map.build(root)
+    try:
+        report = saved_map_analysis(repo_id, index["version"])
+    except DesktopError:
+        # A missing model profile must not prevent local source browsing.
+        # The agent endpoint presents the configuration error separately.
+        report = None
+    return map_agent.with_features(index, report)
+
+
+class MapAnalysisRequest(BaseModel):
+    area: str = Field(default="", max_length=2048)
+    version: str = Field(pattern=r"^[0-9a-f]{24}$")
+    refresh: bool = False
+    review: bool = False
+    quick: bool = True
+
+
+def map_settings(repo_id, version):
+    with Session() as db:
+        root = ready_directory(db, repo_id)
+        prefs = project_preferences.read(db, repo_id)
+    connection = model_catalog.read().connection(prefs.profile)
+    skill = page_skills.load(f"/local/{repo_id}/map")
+    key = map_agent.cache_key(root, version, prefs, connection, skill)
+    return root, prefs, connection, skill, key
+
+
+def map_report_name(repo_id, area):
+    return f"map-agent:{repo_id}" + (
+        ":" + hashlib.sha256(area.encode()).hexdigest() if area else ""
+    )
+
+
+def stored_map(repo_id, key, area=""):
+    with Session() as db:
+        row = db.get(DesktopSetting, map_report_name(repo_id, area))
+        if row:
+            saved = json.loads(row.value)
+            if saved["key"] == key:
+                saved["report"].setdefault(
+                    "revision", hashlib.sha256(row.value.encode()).hexdigest()
+                )
+                return saved["report"]
+    return None
+
+
+@router.get("/checkouts/{repo_id}/map/agent")
+def saved_map_analysis(repo_id: int, version: str, area: str = "", draft: bool = False):
+    if not draft:
+        with Session() as db:
+            root = ready_directory(db, repo_id)
+            row = db.get(DesktopSetting, map_edits.name(repo_id, root, area))
+            saved = json.loads(row.value) if row else None
+        if saved:
+            return map_edits.present(saved, project_map.build(root))
+    *_, key = map_settings(repo_id, version)
+    return stored_map(repo_id, key, area)
+
+
+@router.put("/checkouts/{repo_id}/map/agent")
+def save_map_edits(repo_id: int, data: map_edits.Edit):
+    with map_agent.locks[repo_id % len(map_agent.locks)]:
+        with Session.begin() as db:
+            root = ready_directory(db, repo_id)
+            graph = project_map.build(root)
+            if graph["version"] != data.version:
+                raise DesktopError("仓库已变化，请刷新工作区再保存。", 409)
+            name = map_edits.name(repo_id, root, data.area)
+            row = db.get(DesktopSetting, name, with_for_update=True)
+            draft = None
+            if not row or data.draft_revision is not None:
+                draft = saved_map_analysis(repo_id, data.version, data.area, draft=True)
+            saved = map_edits.snapshot(
+                data, json.loads(row.value) if row else draft, draft
+            )
+            result = map_edits.present(saved, graph)
+            value = json.dumps(saved, ensure_ascii=False)
+            if row:
+                row.value = value
+            else:
+                created = db.execute(
+                    insert(DesktopSetting)
+                    .values(name=name, value=value)
+                    .on_conflict_do_nothing()
+                )
+                if not created.rowcount:
+                    raise DesktopError("图谱已更新，请重新打开后再编辑。", 409)
+        return result
+
+
+@router.get("/checkouts/{repo_id}/map/coverage")
+def map_coverage(repo_id: int, version: str):
+    *_, key = map_settings(repo_id, version)
+    name = map_report_name(repo_id, "")
+    with Session() as db:
+        rows = db.scalars(
+            select(DesktopSetting.value).where(
+                (DesktopSetting.name == name)
+                | DesktopSetting.name.startswith(name + ":")
+            )
+        )
+        files, cited = set(), set()
+        for value in rows:
+            saved = json.loads(value)
+            if saved["key"] != key:
+                continue
+            report = saved["report"]
+            files.update(report["files"])
+            cited.update(
+                item["path"]
+                for item in [
+                    report["purpose"],
+                    *report["flow"],
+                    *report.get("areas", []),
+                    *(
+                        ref
+                        for task in report.get("areas", [])
+                        for ref in task.get("members", [])
+                    ),
+                    *(
+                        ref
+                        for link in report.get("connections", [])
+                        for ref in link.get("evidence", [link])
+                    ),
+                ]
+            )
+    return {"files": sorted(files), "cited": sorted(cited)}
+
+
+@router.post("/checkouts/{repo_id}/map/agent", dependencies=[Depends(track_agent)])
+def generate_map_analysis(repo_id: int, data: MapAnalysisRequest):
+    root, prefs, connection, skill, key = map_settings(repo_id, data.version)
+    agent_progress.note("等待仓库分析任务")
+    with map_agent.locks[repo_id % len(map_agent.locks)]:
+        agent_progress.note("核对当前仓库的文件索引和源码版本")
+        graph = project_map.build(root)
+        if data.version != graph["version"]:
+            raise DesktopError("仓库已变化，请刷新工作区再生成解读。", 409)
+        prior = None
+        if data.review or not data.refresh:
+            prior = stored_map(repo_id, key, data.area)
+            if prior and not data.review:
+                return prior
+        report = map_agent.analyze(
+            root,
+            graph,
+            prefs,
+            connection,
+            skill,
+            data.area,
+            prior=prior,
+            quick=data.quick and not data.review,
+        )
+        report["revision"] = secrets.token_hex(16)
+        agent_progress.note("校验引用并保存解读")
+        if (
+            project_map.build(root)["version"] != data.version
+            or map_settings(repo_id, data.version)[-1] != key
+        ):
+            raise DesktopError("分析期间源码或模型配置发生变化，请重新生成。", 409)
+        with Session.begin() as db:
+            db.merge(
+                DesktopSetting(
+                    name=map_report_name(repo_id, data.area),
+                    value=json.dumps(
+                        {"key": key, "report": report}, ensure_ascii=False
+                    ),
+                )
+            )
+        return report
 
 
 @router.get("/checkouts/{repo_id}/map/source")
@@ -369,7 +566,7 @@ def checkout_map_source(repo_id: int, path: str, line: int, version: str):
     return project_map.excerpt(root, path, line, version)
 
 
-@router.post("/checkouts/{repo_id}/agent")
+@router.post("/checkouts/{repo_id}/agent", dependencies=[Depends(track_agent)])
 def project_request(repo_id: int, data: PageAgentRequest):
     skill = page_skills.load(f"/local/{repo_id}/agent")
     if data.page != skill.path:

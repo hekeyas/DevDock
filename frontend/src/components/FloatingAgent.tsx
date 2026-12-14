@@ -6,6 +6,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { ChevronDownIcon, HubotIcon } from "@primer/octicons-react";
 import type { PageSkill } from "./WorkbenchContext";
@@ -16,7 +17,7 @@ interface Props {
   project: boolean;
   repository?: string;
   skill?: PageSkill;
-  onOpen: () => void;
+  launcher: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
   onWorkbench: () => void;
   onProject?: () => void;
@@ -28,7 +29,7 @@ export function FloatingAgent({
   project,
   repository,
   skill,
-  onOpen,
+  launcher,
   onClose,
   onWorkbench,
   onProject,
@@ -36,7 +37,6 @@ export function FloatingAgent({
 }: Props) {
   const layer = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const launcher = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   const drag = useRef<{
     id: number;
@@ -119,22 +119,6 @@ export function FloatingAgent({
   }
   return (
     <div ref={layer} className={s.layer} data-open={open || undefined}>
-      <button
-        type="button"
-        ref={launcher}
-        className={s.launcher}
-        inert={open}
-        aria-hidden={open}
-        aria-label="打开 Agent 聊天窗"
-        title="打开 Agent 聊天窗"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls="devdock-agent-window"
-        onClick={onOpen}
-      >
-        <HubotIcon size={21} />
-        <span>Agent</span>
-      </button>
       <section
         id="devdock-agent-window"
         ref={panel}

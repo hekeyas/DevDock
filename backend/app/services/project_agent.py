@@ -48,7 +48,7 @@ def allowed(path: str) -> bool:
     )
 
 
-def snapshot(root: Path, path: str) -> tuple[str | None, int]:
+def snapshot(root: Path, path: str, *, limit: int = MAX_FILE) -> tuple[str | None, int]:
     target = root / path
     try:
         regular_path = allowed(path) and target.resolve() == target
@@ -64,13 +64,13 @@ def snapshot(root: Path, path: str) -> tuple[str | None, int]:
         raise DesktopError("无法读取建议修改的文件。", 409) from None
     try:
         info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_FILE:
-            raise DesktopError("项目 Agent 一次可处理 48 KiB 以内的文本文件。", 422)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            raise DesktopError(f"文件读取上限为 {limit // 1024} KiB。", 422)
         with os.fdopen(fd, "rb", closefd=False) as stream:
-            raw = stream.read(MAX_FILE + 1)
+            raw = stream.read(limit + 1)
     finally:
         os.close(fd)
-    if b"\0" in raw or len(raw) > MAX_FILE:
+    if b"\0" in raw or len(raw) > limit:
         raise DesktopError("此文件不适用于文本修改。", 422)
     try:
         return raw.decode(), (0o100755 if info.st_mode & 0o111 else 0o100644)

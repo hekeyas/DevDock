@@ -2,10 +2,6 @@
   display: grid;
   gap: 12px;
   margin-bottom: 20px;
-  padding: 14px;
-  border: 1px solid var(--borderColor-muted);
-  border-radius: 10px;
-  background: var(--bg-soft);
 }
 .clearSearch {
   display: grid;
@@ -22,6 +18,9 @@
 .clearSearch:hover {
   background: var(--control-transparent-bgColor-hover);
   color: var(--ink);
+}
+.toolbar[hidden] {
+  display: none;
 }
 .toolbar {
   display: flex;
@@ -117,8 +116,9 @@
 .group {
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 12px;
   background: var(--bgColor-default);
+  box-shadow: 0 2px 4px #20243a04;
 }
 .group h2 {
   display: flex;
@@ -154,7 +154,10 @@
 @media (max-width: 400px) {
   .controls {
     gap: 9px;
-    padding: 10px;
+    padding: 0;
+  }
+  .toolbar[hidden] {
+    display: none;
   }
   .toolbar {
     gap: 7px;
