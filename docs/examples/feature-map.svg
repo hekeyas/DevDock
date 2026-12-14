@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="960" height="432" viewBox="0 0 960 432">
+<title>DevDock · 项目 Agent的功能图谱</title>
+<desc>从图谱或编辑器发起任务，在副本里验证，在工作区里确认。 · 根据目标查图谱、读源码、制定计划，在草稿中试改。 · 导入仓库 → 功能图谱 → 项目 Agent → 审阅补丁 → 测试与提交</desc>
+<style>
+      text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;fill:#202640}
+      .bg{fill:#fff;stroke:#dce1ef}
+      .box{fill:#f7f9fd;stroke:#dce1ef}
+      .muted{fill:#5c6684}
+      .dim{fill:#dcd7ff}
+      .primary{fill:#5446ba}
+      .paper{fill:white}
+      .rule{stroke:#e1e5f1}
+      .wire{stroke:#9694d1}
+      .tip{fill:#817dbe}
+      @media(prefers-color-scheme:dark){
+        text{fill:#edf0ff}
+        .bg{fill:#101520;stroke:#364057}
+        .box{fill:#1c2335;stroke:#37415a}
+        .muted{fill:#b1bcd7}
+        .rule{stroke:#30394f}
+        .primary{fill:#5648bd}
+      }
+    </style>
+<rect x="1" y="1" width="958" height="430" rx="18" class="bg"/>
+<rect x="30" y="23" width="34" height="34" class="primary" rx="10"/>
+<path d="M39 40h5q3 0 3-4t4-4h4m-11 8q3 0 3 4t4 4h4" stroke="white" stroke-width="1.8" fill="none"/><circle cx="39" cy="40" r="3" fill="white"/><circle cx="55" cy="32" r="3" fill="white"/><circle cx="55" cy="48" r="3" fill="white"/>
+<text x="77" y="48" font-size="23" font-weight="700" text-anchor="start" class="">DevDock</text>
+<text x="929" y="46" font-size="16" font-weight="600" text-anchor="end" class="muted">10 个功能   ·   14 条关联</text>
+<text x="31" y="81" font-size="16" font-weight="500" text-anchor="start" class="muted">从图谱或编辑器发起任务，在副本里验证，在工作区里确认。</text>
+<path d="M30 102H930" class="rule"/>
+<text x="480" y="133" font-size="14" font-weight="500" text-anchor="middle" class="muted">中心功能</text>
+<rect x="346" y="198" width="268" height="84" class="primary" rx="13"/>
+<text x="480" y="235" font-size="19" font-weight="700" text-anchor="middle" class="paper">项目 Agent</text>
+<text x="480" y="261" font-size="14" font-weight="500" text-anchor="middle" class="dim">修改与验证</text>
+<text x="152" y="133" font-size="14" font-weight="500" text-anchor="middle" class="muted">来源功能</text>
+<path d="M274 198C310 198 310 240 338 240" fill="none" class="wire" stroke-width="1.8"/>
+<path class="tip" d="M345 240l-9 -5v10Z"/>
+<rect x="30" y="164" width="244" height="68" class="box" rx="11"/>
+<text x="152" y="194" font-size="17" font-weight="650" text-anchor="middle" class="">功能图谱</text>
+<text x="152" y="217" font-size="14" font-weight="500" text-anchor="middle" class="muted">带入功能与上下游</text>
+<path d="M274 282C310 282 310 240 338 240" fill="none" class="wire" stroke-width="1.8"/>
+<path class="tip" d="M345 240l-9 -5v10Z"/>
+<rect x="30" y="248" width="244" height="68" class="box" rx="11"/>
+<text x="152" y="278" font-size="17" font-weight="650" text-anchor="middle" class="">代码编辑器</text>
+<text x="152" y="301" font-size="14" font-weight="500" text-anchor="middle" class="muted">带入当前文件</text>
+<text x="808" y="133" font-size="14" font-weight="500" text-anchor="middle" class="muted">影响的功能</text>
+<path d="M614 240C650 240 650 198 678 198" fill="none" class="wire" stroke-width="1.8"/>
+<path class="tip" d="M685 198l-9 -5v10Z"/>
+<rect x="686" y="164" width="244" height="68" class="box" rx="11"/>
+<text x="808" y="194" font-size="17" font-weight="650" text-anchor="middle" class="">审阅补丁</text>
+<text x="808" y="217" font-size="14" font-weight="500" text-anchor="middle" class="muted">生成逐行差异</text>
+<path d="M614 240C650 240 650 282 678 282" fill="none" class="wire" stroke-width="1.8"/>
+<path class="tip" d="M685 282l-9 -5v10Z"/>
+<rect x="686" y="248" width="244" height="68" class="box" rx="11"/>
+<text x="808" y="278" font-size="17" font-weight="650" text-anchor="middle" class="">验证草稿</text>
+<text x="808" y="301" font-size="14" font-weight="500" text-anchor="middle" class="muted">试跑与纠错</text>
+<path d="M30 350H930" class="rule"/>
+<text x="31" y="396" font-size="15" font-weight="600" text-anchor="start" class="muted">主要流程</text>
+<text x="201" y="397" font-size="16" font-weight="600" text-anchor="middle" class="">导入仓库</text>
+<text x="363" y="397" font-size="16" font-weight="600" text-anchor="middle" class="">功能图谱</text>
+<text x="282" y="398" font-size="19" font-weight="500" text-anchor="middle" class="muted">→</text>
+<text x="525" y="397" font-size="16" font-weight="600" text-anchor="middle" class="">项目 Agent</text>
+<text x="444" y="398" font-size="19" font-weight="500" text-anchor="middle" class="muted">→</text>
+<text x="687" y="397" font-size="16" font-weight="600" text-anchor="middle" class="">审阅补丁</text>
+<text x="606" y="398" font-size="19" font-weight="500" text-anchor="middle" class="muted">→</text>
+<text x="849" y="397" font-size="16" font-weight="600" text-anchor="middle" class="">测试与提交</text>
+<text x="768" y="398" font-size="19" font-weight="500" text-anchor="middle" class="muted">→</text>
+</svg>

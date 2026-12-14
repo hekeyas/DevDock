@@ -1,35 +1,266 @@
-# DevDock
+<h1 align="center"><img src="site/public/mark.svg" width="35" height="35" alt="" /> DevDock</h1>
 
-**从源码到图谱，一气呵成。**
+<p align="center"><strong>从源码到图谱，一气呵成。</strong></p>
 
-DevDock 把仓库源码整理成一张可编辑的功能图谱。选中一个功能，就能看到它依赖哪些操作、又会影响哪些流程。沿着关联可以回到对应的文件和代码行，也可以请项目 Agent 起草修改，逐个文件审阅差异。
+<p align="center">
+  <a href="#启动">本地安装</a> ·
+  <a href="#项目脉络图">排查案例</a> ·
+  <a href="#项目-agent">Agent 实录</a> ·
+  <a href="docs/workbench.md">使用指南</a> ·
+  <a href="https://68.233.124.141/">官网</a>
+</p>
 
-**官网** [https://68.233.124.141/](https://68.233.124.141/)　·　[本地安装](#启动)　·　[图谱导出示例](#在-github-readme-中展示)　·　[工作台指南](docs/workbench.md)
+用户点了「退货」，是哪一行代码把库存加了回来？
 
-## 先试试功能图谱
+**DevDock 是一款在本机运行的 Git 工作台。** 它把源码整理成可编辑的功能图谱。你可以沿着图谱追到具体代码，让项目 Agent 试改、跑测试，再亲自审阅补丁，决定是否提交和推送。
 
-选一个起点，在官网查看 DevDock 自身的功能关系。点击任意一侧的卡片，图谱就会以它为中心重新展开。
+![以项目 Agent 为中心的 DevDock 功能图谱。左侧是功能图谱与代码编辑器，右侧是审阅补丁和验证草稿。](docs/examples/feature-map.svg)
 
-| 想了解什么 | 从这里进入 |
-| --- | --- |
-| 打开一个仓库之后，能做哪些事？ | [本地仓库](https://68.233.124.141/?feature=local#graph) |
-| 图谱里的关联从哪里来，怎样核对源码？ | [项目脉络图](https://68.233.124.141/?feature=map#graph) |
-| 怎样把一段代码交给 AI，再审阅它的改动？ | [项目 Agent](https://68.233.124.141/?feature=agent#graph) |
+上图由 DevDock 自己导出。**展开下方图谱**，点「验证草稿」查看上下游。想让卡片原地切换？[下载交互版 HTML](https://github.com/hekeyas/DevDock/raw/refs/heads/main/docs/examples/feature-map.html)，用浏览器离线打开。
 
-官网使用示例数据，无需登录，也不会读取你的仓库。要分析自己的项目，请在本地启动工作台。
+<!-- devdock-map:start -->
 
-试试[两件衬衫，三次入库？](https://68.233.124.141/#features) 同一单分两次退货，第一条消息却来了两遍。点「试规则」，看看为什么按订单号去重会漏记第二次退货。
+<details><summary>浏览功能图谱 · 10 个功能 · 14 条关联</summary>
+
+<h3><a name="dd-gp2qjf"></a>DevDock · 功能图谱</h3>
+
+<p>从图谱或编辑器发起任务，在副本里验证，在工作区里确认。</p>
+
+<p><strong>10 个功能 · 14 条关联</strong>　点击功能查看上下游，沿两侧链接继续浏览。</p>
+
+<p><strong>主要流程</strong>　<a href="#dd-gp2qjf-tz322w">导入仓库</a> → <a href="#dd-gp2qjf-1a1gxho">功能图谱</a> → <a href="#dd-gp2qjf-1d9wr9b">项目 Agent</a> → <a href="#dd-gp2qjf-19t3vch">审阅补丁</a> → <a href="#dd-gp2qjf-1ufvc8t">测试与提交</a></p>
+
+<p><strong>认识项目</strong>　<a href="#dd-gp2qjf-tz322w">导入仓库</a> · <a href="#dd-gp2qjf-1a1gxho">功能图谱</a> · <a href="#dd-gp2qjf-93xz92">查看源码</a> · <a href="#dd-gp2qjf-vfpq50">代码编辑器</a></p>
+
+<p><strong>整理与分享</strong>　<a href="#dd-gp2qjf-pp9tbd">编辑图谱</a> · <a href="#dd-gp2qjf-d7nfak">嵌入 README</a></p>
+
+<p><strong>修改与验证</strong>　<a href="#dd-gp2qjf-1d9wr9b">项目 Agent</a> · <a href="#dd-gp2qjf-187f9a">验证草稿</a> · <a href="#dd-gp2qjf-19t3vch">审阅补丁</a> · <a href="#dd-gp2qjf-1ufvc8t">测试与提交</a></p>
+
+<p><a name="dd-gp2qjf-1d9wr9b"></a><strong>项目 Agent</strong>　<a href="#dd-gp2qjf">↑ 功能索引</a></p>
+<table>
+<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
+<tbody><tr>
+<td align="right"><a href="#dd-gp2qjf-1a1gxho">功能图谱</a><br><a href="#dd-gp2qjf-vfpq50">代码编辑器</a></td>
+<td align="center"><strong>项目 Agent</strong><br>根据目标查图谱、读源码、制定计划，在草稿中试改。</td>
+<td><a href="#dd-gp2qjf-187f9a">验证草稿</a><br><a href="#dd-gp2qjf-19t3vch">审阅补丁</a></td>
+</tr></tbody></table>
+<details><summary>查看 4 条关联的动作与影响</summary>
+<ul>
+<li>来自 <a href="#dd-gp2qjf-1a1gxho">功能图谱</a>　带入功能与上下游 · 从选中功能开始查证，图谱过期时重新核实源码位置。</li>
+<li>来自 <a href="#dd-gp2qjf-vfpq50">代码编辑器</a>　带入当前文件 · 结合文件内容和所在目录的项目指引处理请求。</li>
+<li>影响 <a href="#dd-gp2qjf-187f9a">验证草稿</a>　试跑与纠错 · Agent 根据项目选择验证方式，命令执行前由你授权。</li>
+<li>影响 <a href="#dd-gp2qjf-19t3vch">审阅补丁</a>　生成逐行差异 · 即使无法运行验证，仍可先检查草稿，留意未验证的部分。</li>
+</ul></details>
+
+<p><a name="dd-gp2qjf-tz322w"></a><strong>导入仓库</strong>　<a href="#dd-gp2qjf">↑ 功能索引</a></p>
+<table>
+<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
+<tbody><tr>
+<td align="right">—</td>
+<td align="center"><strong>导入仓库</strong><br>打开现有 Git 目录或 worktree，也可以从 GitHub 克隆。</td>
+<td><a href="#dd-gp2qjf-1a1gxho">功能图谱</a><br><a href="#dd-gp2qjf-vfpq50">代码编辑器</a><br><a href="#dd-gp2qjf-1ufvc8t">测试与提交</a></td>
+</tr></tbody></table>
+<details><summary>查看 3 条关联的动作与影响</summary>
+<ul>
+<li>影响 <a href="#dd-gp2qjf-1a1gxho">功能图谱</a>　分析源码 · 先浏览本地线索，需要功能草稿时再调用模型。</li>
+<li>影响 <a href="#dd-gp2qjf-vfpq50">代码编辑器</a>　打开工作区 · 编辑器直接使用导入的目录。</li>
+<li>影响 <a href="#dd-gp2qjf-1ufvc8t">测试与提交</a>　检查已有改动 · 也能直接操作工作区，无需生成补丁或调用模型。</li>
+</ul></details>
+
+<p><a name="dd-gp2qjf-1a1gxho"></a><strong>功能图谱</strong>　<a href="#dd-gp2qjf">↑ 功能索引</a></p>
+<table>
+<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
+<tbody><tr>
+<td align="right"><a href="#dd-gp2qjf-tz322w">导入仓库</a><br><a href="#dd-gp2qjf-pp9tbd">编辑图谱</a></td>
+<td align="center"><strong>功能图谱</strong><br>按用户能完成的任务梳理流程，点开功能查看它的来源和影响。</td>
+<td><a href="#dd-gp2qjf-93xz92">查看源码</a><br><a href="#dd-gp2qjf-pp9tbd">编辑图谱</a><br><a href="#dd-gp2qjf-d7nfak">嵌入 README</a><br><a href="#dd-gp2qjf-1d9wr9b">项目 Agent</a></td>
+</tr></tbody></table>
+<details><summary>查看 6 条关联的动作与影响</summary>
+<ul>
+<li>来自 <a href="#dd-gp2qjf-tz322w">导入仓库</a>　分析源码 · 先浏览本地线索，需要功能草稿时再调用模型。</li>
+<li>来自 <a href="#dd-gp2qjf-pp9tbd">编辑图谱</a>　保存图谱 · 个人版本优先显示，重新生成草稿会保留它。</li>
+<li>影响 <a href="#dd-gp2qjf-93xz92">查看源码</a>　核对依据 · 从功能说明或关联跳到对应的源码片段。</li>
+<li>影响 <a href="#dd-gp2qjf-pp9tbd">编辑图谱</a>　校订草稿 · 调整功能、主题、主流程和关系方向。</li>
+<li>影响 <a href="#dd-gp2qjf-d7nfak">嵌入 README</a>　导出图谱 · 优先导出已保存的个人版本，也可直接使用模型草稿。</li>
+<li>影响 <a href="#dd-gp2qjf-1d9wr9b">项目 Agent</a>　带入功能与上下游 · 从选中功能开始查证，图谱过期时重新核实源码位置。</li>
+</ul></details>
+
+<p><a name="dd-gp2qjf-93xz92"></a><strong>查看源码</strong>　<a href="#dd-gp2qjf">↑ 功能索引</a></p>
+<table>
+<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
+<tbody><tr>
+<td align="right"><a href="#dd-gp2qjf-1a1gxho">功能图谱</a></td>
+<td align="center"><strong>查看源码</strong><br>沿着有依据的关联查看文件和行号，核对图上的说法。</td>
+<td><a href="#dd-gp2qjf-vfpq50">代码编辑器</a></td>
+</tr></tbody></table>
+<details><summary>查看 2 条关联的动作与影响</summary>
+<ul>
+<li>来自 <a href="#dd-gp2qjf-1a1gxho">功能图谱</a>　核对依据 · 从功能说明或关联跳到对应的源码片段。</li>
+<li>影响 <a href="#dd-gp2qjf-vfpq50">代码编辑器</a>　继续阅读 · 打开对应文件，查看前后文。</li>
+</ul></details>
+
+<p><a name="dd-gp2qjf-vfpq50"></a><strong>代码编辑器</strong>　<a href="#dd-gp2qjf">↑ 功能索引</a></p>
+<table>
+<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
+<tbody><tr>
+<td align="right"><a href="#dd-gp2qjf-tz322w">导入仓库</a><br><a href="#dd-gp2qjf-93xz92">查看源码</a></td>
+<td align="center"><strong>代码编辑器</strong><br>在浏览器里查看、编辑本机文件，也可以打开终端。</td>
+<td><a href="#dd-gp2qjf-1d9wr9b">项目 Agent</a></td>
+</tr></tbody></table>
+<details><summary>查看 3 条关联的动作与影响</summary>
+<ul>
+<li>来自 <a href="#dd-gp2qjf-tz322w">导入仓库</a>　打开工作区 · 编辑器直接使用导入的目录。</li>
+<li>来自 <a href="#dd-gp2qjf-93xz92">查看源码</a>　继续阅读 · 打开对应文件，查看前后文。</li>
+<li>影响 <a href="#dd-gp2qjf-1d9wr9b">项目 Agent</a>　带入当前文件 · 结合文件内容和所在目录的项目指引处理请求。</li>
+</ul></details>
+
+<p><a name="dd-gp2qjf-pp9tbd"></a><strong>编辑图谱</strong>　<a href="#dd-gp2qjf">↑ 功能索引</a></p>
+<table>
+<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
+<tbody><tr>
+<td align="right"><a href="#dd-gp2qjf-1a1gxho">功能图谱</a></td>
+<td align="center"><strong>编辑图谱</strong><br>给功能改名、补充遗漏的关联，把校订结果保存在本机。</td>
+<td><a href="#dd-gp2qjf-1a1gxho">功能图谱</a></td>
+</tr></tbody></table>
+<details><summary>查看 2 条关联的动作与影响</summary>
+<ul>
+<li>来自 <a href="#dd-gp2qjf-1a1gxho">功能图谱</a>　校订草稿 · 调整功能、主题、主流程和关系方向。</li>
+<li>影响 <a href="#dd-gp2qjf-1a1gxho">功能图谱</a>　保存图谱 · 个人版本优先显示，重新生成草稿会保留它。</li>
+</ul></details>
+
+<p><a name="dd-gp2qjf-d7nfak"></a><strong>嵌入 README</strong>　<a href="#dd-gp2qjf">↑ 功能索引</a></p>
+<table>
+<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
+<tbody><tr>
+<td align="right"><a href="#dd-gp2qjf-1a1gxho">功能图谱</a></td>
+<td align="center"><strong>嵌入 README</strong><br>导出页内导航、离线交互网页、Mermaid 或 SVG。</td>
+<td>—</td>
+</tr></tbody></table>
+<details><summary>查看 1 条关联的动作与影响</summary>
+<ul>
+<li>来自 <a href="#dd-gp2qjf-1a1gxho">功能图谱</a>　导出图谱 · 优先导出已保存的个人版本，也可直接使用模型草稿。</li>
+</ul></details>
+
+<p><a name="dd-gp2qjf-187f9a"></a><strong>验证草稿</strong>　<a href="#dd-gp2qjf">↑ 功能索引</a></p>
+<table>
+<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
+<tbody><tr>
+<td align="right"><a href="#dd-gp2qjf-1d9wr9b">项目 Agent</a></td>
+<td align="center"><strong>验证草稿</strong><br>授权后在离线副本中执行命令。模型可以根据输出修正草稿并复测。</td>
+<td><a href="#dd-gp2qjf-19t3vch">审阅补丁</a></td>
+</tr></tbody></table>
+<details><summary>查看 2 条关联的动作与影响</summary>
+<ul>
+<li>来自 <a href="#dd-gp2qjf-1d9wr9b">项目 Agent</a>　试跑与纠错 · Agent 根据项目选择验证方式，命令执行前由你授权。</li>
+<li>影响 <a href="#dd-gp2qjf-19t3vch">审阅补丁</a>　对照执行结果 · 在补丁上方展开任务记录，核对命令、耗时和退出码。</li>
+</ul></details>
+
+<p><a name="dd-gp2qjf-19t3vch"></a><strong>审阅补丁</strong>　<a href="#dd-gp2qjf">↑ 功能索引</a></p>
+<table>
+<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
+<tbody><tr>
+<td align="right"><a href="#dd-gp2qjf-1d9wr9b">项目 Agent</a><br><a href="#dd-gp2qjf-187f9a">验证草稿</a></td>
+<td align="center"><strong>审阅补丁</strong><br>核对逐行差异，确认应用后才会写入真实工作区。</td>
+<td><a href="#dd-gp2qjf-1ufvc8t">测试与提交</a></td>
+</tr></tbody></table>
+<details><summary>查看 3 条关联的动作与影响</summary>
+<ul>
+<li>来自 <a href="#dd-gp2qjf-1d9wr9b">项目 Agent</a>　生成逐行差异 · 即使无法运行验证，仍可先检查草稿，留意未验证的部分。</li>
+<li>来自 <a href="#dd-gp2qjf-187f9a">验证草稿</a>　对照执行结果 · 在补丁上方展开任务记录，核对命令、耗时和退出码。</li>
+<li>影响 <a href="#dd-gp2qjf-1ufvc8t">测试与提交</a>　应用修改 · 检查当前工作区，确认要纳入提交的文件。</li>
+</ul></details>
+
+<p><a name="dd-gp2qjf-1ufvc8t"></a><strong>测试与提交</strong>　<a href="#dd-gp2qjf">↑ 功能索引</a></p>
+<table>
+<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
+<tbody><tr>
+<td align="right"><a href="#dd-gp2qjf-19t3vch">审阅补丁</a><br><a href="#dd-gp2qjf-tz322w">导入仓库</a></td>
+<td align="center"><strong>测试与提交</strong><br>在工作区运行检查，选定文件、核对分支，再确认提交或推送。</td>
+<td>—</td>
+</tr></tbody></table>
+<details><summary>查看 2 条关联的动作与影响</summary>
+<ul>
+<li>来自 <a href="#dd-gp2qjf-19t3vch">审阅补丁</a>　应用修改 · 检查当前工作区，确认要纳入提交的文件。</li>
+<li>来自 <a href="#dd-gp2qjf-tz322w">导入仓库</a>　检查已有改动 · 也能直接操作工作区，无需生成补丁或调用模型。</li>
+</ul></details>
+
+</details>
+
+<!-- devdock-map:end -->
+
+## 项目脉络图
+
+### 两件衬衫，怎么退回来三件？
+
+订单 `8042` 买了两件衬衫，顾客分两次退回。仓库收到第一件，发出退货明细 `R17`。库存服务记了账，回执却丢了。消息队列又发了一遍 `R17`，下午才来了第二件的 `R18`。
+
+| 入库规则 | 10:02 · R17 | 10:03 · R17 重发 | 15:26 · R18 | 最终库存变化 |
+| --- | :---: | :---: | :---: | --- |
+| 每条消息都入账 | +1 | +1 | +1 | 多了 1 件 |
+| 按订单号去重 | +1 | 跳过 | 跳过 | 少了 1 件 |
+| 按退货明细号去重 | +1 | 跳过 | +1 | **正好 2 件** |
+
+在这个例子里，一条明细对应一次入库。要查清问题，得先找出**谁发消息、谁重试、谁记账**。可以在[官网试三种规则](https://68.233.124.141/#features)，也可以[在本机运行演示](site/README.md#本地预览与测试)，查看[演示数据和计算逻辑](site/public/site.js)。
+
+在自己的仓库里，从「本地仓库 → 项目脉络图」开始。
+
+1. **先看全局。** 点击「生成草稿」，模型根据源码归纳用户能完成的任务。按主题看主流程，切到「全部操作」查看折叠起来的细节。
+2. **按图索骥。** 选中一个功能，沿上下游关系查看动作和影响。点击源码依据，核对文件与行号。遇到动态调用，展开「分析记录」查看哪些代码参与了分析。
+3. **查漏补缺。** 点击「编辑图谱」，改名称、补关系、调方向，再保存为「我的图谱」。个人版本保存在本机，重新生成草稿也会保留。
+4. **顺藤摸瓜。** 跨目录追调用链，或在「跨仓库依赖」里找出可能提供某个包的本地项目。依赖声明提供排查线索，实际运行路径还要结合源码核实。
+
+静态分析覆盖 Python、Java、JavaScript、TypeScript、Vue 等项目。各语言能提取的线索不同，动态路由、运行时注入和同名重载可能缺失。详见[分析范围与校验规则](docs/workbench.md#分析与校验)、[Java 项目](docs/workbench.md#java-项目)和[跨仓库依赖](docs/workbench.md#跨仓库依赖)。
+
+## 项目 Agent
+
+### 把验收条件也交代清楚
+
+在功能说明旁点击「交给项目 Agent」，或直接在项目对话中描述目标。比如，接着上面的退货案例，可以这样问。
+
+> 追踪退货通知到库存入账的流程。重复投递同一条明细只能入账一次，同一订单的两条不同明细都要入账。先补回归测试，再修复并复测。列出你改了哪里，还有哪些情况没验证。
+
+项目 Agent 会参考你保存的图谱，按需查询上下游、搜索引用、读源码、制定计划并修改草稿。没有功能图谱时，它可以从本地线索和文件入手。图谱过期时，旧行号会被舍弃。
+
+### 一次没过，再看一眼
+
+下图是一个**本地博客测试仓库**的实录。把标题改成 `DevDock` 时，第一版写成了 `Devdock`。标题断言失败，修正大小写后，同一条 Node.js 测试命令的退出码从 `1` 变成了 `0`。此时补丁仍在等待审阅。
+
+![项目 Agent 的任务记录，包含图谱关联、执行计划、两次测试结果和待应用的补丁](docs/images/agent-task.png)
+
+截图使用离线模型替身驱动测试，命令由本机实际执行。想看另一个可复现的例子，可以阅读[按件计费的自动化测试](backend/tests/test_agent_task.py)。
+
+| 阶段 | Agent 可以做什么 | 你决定什么 |
+| --- | --- | --- |
+| 调查 | 查图谱、搜引用、阅读相关文件和目录指引 | 在「本次上下文」核对它读了什么 |
+| 试改 | 在内存中维护草稿，提出验证命令 | 允许这一次、允许本轮，或跳过本轮命令 |
+| 验证 | 在离线副本中执行命令，根据结果修正并重试 | 展开「任务记录」，核对命令、耗时、退出码和未验证项 |
+| 应用 | 生成逐行差异，在写入前重新检查分支和文件 | 点击「应用修改」才写入工作区 |
+| 提交 | 展示文件、差异、分支与推送目标 | 选择文件，确认提交或推送 |
+
+<details>
+<summary>查看补丁对比与提交界面</summary>
+
+![Agent 专注模式，右侧显示 blog.js 的补丁，提交列表只勾选了 blog.js](docs/images/agent-review.png)
+
+上图中，已有的 `notes.md` 改动没有被勾选。提交按整份文件进行，选中前请查看差异。也可以直接点「测试与提交」，或发送 `/test`、`/commit`、`/push`，无需模型参与。
+
+</details>
+
+**两种执行环境要分清。** Agent 每次试跑都使用新的离线副本，命令生成的文件随副本清理。「测试与提交」里的检查直接在真实工作区运行，仓库脚本可能修改文件或访问网络。只在可信项目中运行。详见[命令授权和执行限制](docs/workbench.md#让项目-agent-执行任务)。
 
 ## 启动
 
-在 macOS 或 Linux 上准备以下工具。
+### 先把工作台跑起来
 
-| 用途 | 依赖 |
+支持 macOS 和 Linux。只想管理仓库、看历史、读静态依赖或在浏览器里写代码，可以先跳过模型配置。
+
+| 用途 | 准备 |
 | --- | --- |
-| 仓库与启动脚本 | Git、GitHub CLI（`gh`）、Make、Bash |
-| 前端 | Node.js 22、pnpm 10（项目指定 10.26.2） |
+| 仓库与启动脚本 | Git、GitHub CLI（`gh`）、Make、Bash、curl、tar |
+| 前端 | Node.js 22、pnpm 10（项目锁定 10.26.2） |
 | 后端 | Python 3.12 或 3.13、uv |
 | 数据库 | PostgreSQL 16 服务端和命令行工具，或已有的 PostgreSQL 实例 |
+| Agent 离线执行 | macOS 使用 `sandbox-exec`，Linux 需要可用的 `/usr/bin/bwrap`。缺少隔离环境时仍可阅读源码和准备补丁 |
 
 ```sh
 git clone https://github.com/hekeyas/DevDock.git
@@ -38,123 +269,22 @@ make install
 make dev
 ```
 
-`make install` 会安装前后端依赖并下载浏览器编辑器。启动后打开 [本地工作台](http://localhost:3100)，选择「导入仓库」打开已有 Git 目录或 worktree。也可以登录 GitHub，选择仓库并克隆到本机。按 `⌘ K` 或 `Ctrl K` 可以快速跳转，回到启动终端按 `Ctrl+C` 停止服务。
+`make install` 安装前后端依赖并下载浏览器编辑器。启动后打开 [本地工作台](http://localhost:3100)，选择「导入仓库」打开已有 Git 目录或 worktree，也可登录 GitHub 后克隆仓库。按 `⌘ K` 或 `Ctrl K` 快速跳转。回到启动终端按 `Ctrl+C` 停止服务。
 
-默认数据库保存在 `.local/postgres`，通过私有 Unix 套接字连接。macOS 可用 Homebrew 安装 `postgresql@16`。若使用已有数据库，请在 `make dev` 前将 `DATABASE_URL` 设为 DevDock 专用数据库的 `postgresql+psycopg://...` 地址。启动脚本会执行迁移，日志保存在 `.local/`。
+<details>
+<summary>数据库、端口与日志</summary>
 
-浏览 Git 历史、查看差异、编辑文件和查看静态依赖都可以先试用。生成 AI 图谱或使用 Agent 前，请完成[模型配置](#设置)。
-
-## 项目脉络图
-
-1. **生成草稿**　在「本地仓库」打开项目，进入「项目脉络图」，点击「生成草稿」。模型会归纳主要流程、功能和直接关联。初稿可能合并相近操作，也可能漏掉动态调用。
-2. **核对关系**　点选功能查看上下游，在关联详情中检查两端的源码位置。用「按主题」浏览概览，切换「全部操作」查看未折叠的条目。查看已有图谱无需再次调用模型。
-3. **保存自己的版本**　点击「编辑图谱」，调整名称、流程、功能和关联方向，再点「保存图谱」。个人版本保存在本机数据库。重新生成草稿会保留你的修改，只有确认「替换我的图谱」才会覆盖个人版本。
-
-如果你关心某条关系为什么缺失，可以查看「分析记录」里的源码覆盖范围和被略过的原因，再按需使用「详细生成」或「复核并更新」。详见[分析范围与校验规则](docs/workbench.md#分析与校验)。
-
-### 在 GitHub README 中展示
-
-点击「嵌入 README」。有「我的图谱」时优先导出已保存的个人版本，否则使用模型草稿。
-
-| 格式 | 读者看到什么 | 如何发布 |
-| --- | --- | --- |
-| README 导航 | 点击功能名，在同一份 README 中跳到对应的关系卡 | 选择起始功能，复制 Markdown 并粘贴到 README |
-| 交互网页 | 点击邻近功能，在原位置切换图谱中心 | 下载 `feature-map.html` 离线打开，或发布到 [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) 后，在导出面板填入 HTTPS 地址并复制链接 |
-| Mermaid / SVG 卡片 | 一张适合快速浏览的静态概览 | 粘贴 Mermaid 代码，或把 `feature-map.svg` 和 README 放在同一目录 |
-
-GitHub 会[过滤 README 中的脚本](https://github.com/github/markup)，所以页内导航使用[自定义锚点](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#custom-anchors)。展开下面的示例，试着从「编辑图谱」跳到「保存图谱」，再进入「嵌入 README」。
-
-<!-- devdock-map:start -->
-
-<details><summary>浏览功能图谱 · 5 个功能 · 5 条关联</summary>
-
-<h3><a name="dd-1wh9l9i"></a>图谱编辑与分享 · 功能图谱</h3>
-
-<p><strong>5 个功能 · 5 条关联</strong>　点击功能查看上下游，沿两侧链接继续浏览。</p>
-
-<p><strong>主要流程</strong>　<a href="#dd-1wh9l9i-9bosyq">生成草稿</a> → <a href="#dd-1wh9l9i-pp9tbd">编辑图谱</a> → <a href="#dd-1wh9l9i-l5rqqp">保存图谱</a> → <a href="#dd-1wh9l9i-d7nfak">嵌入 README</a></p>
-
-<p><strong>项目脉络图</strong>　<a href="#dd-1wh9l9i-9bosyq">生成草稿</a> · <a href="#dd-1wh9l9i-93xz92">查看源码</a> · <a href="#dd-1wh9l9i-pp9tbd">编辑图谱</a> · <a href="#dd-1wh9l9i-l5rqqp">保存图谱</a> · <a href="#dd-1wh9l9i-d7nfak">嵌入 README</a></p>
-
-<p><a name="dd-1wh9l9i-pp9tbd"></a><strong>编辑图谱</strong>　<a href="#dd-1wh9l9i">↑ 功能索引</a></p>
-<table>
-<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
-<tbody><tr>
-<td align="right"><a href="#dd-1wh9l9i-9bosyq">生成草稿</a></td>
-<td align="center"><strong>编辑图谱</strong><br>调整功能、主题、主要步骤和有方向的关联。</td>
-<td><a href="#dd-1wh9l9i-l5rqqp">保存图谱</a></td>
-</tr></tbody></table>
-<details><summary>查看 2 条关联的动作与影响</summary>
-<ul>
-<li>来自 <a href="#dd-1wh9l9i-9bosyq">生成草稿</a>　打开草稿 · 将草稿中的功能和关联载入编辑器。</li>
-<li>影响 <a href="#dd-1wh9l9i-l5rqqp">保存图谱</a>　保存修改 · 将当前版本设为默认展示的个人图谱。</li>
-</ul></details>
-
-<p><a name="dd-1wh9l9i-9bosyq"></a><strong>生成草稿</strong>　<a href="#dd-1wh9l9i">↑ 功能索引</a></p>
-<table>
-<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
-<tbody><tr>
-<td align="right">—</td>
-<td align="center"><strong>生成草稿</strong><br>根据仓库源码，归纳主要功能和使用流程。</td>
-<td><a href="#dd-1wh9l9i-93xz92">查看源码</a><br><a href="#dd-1wh9l9i-pp9tbd">编辑图谱</a><br><a href="#dd-1wh9l9i-d7nfak">嵌入 README</a></td>
-</tr></tbody></table>
-<details><summary>查看 3 条关联的动作与影响</summary>
-<ul>
-<li>影响 <a href="#dd-1wh9l9i-93xz92">查看源码</a>　核对依据 · 从模型归纳的功能进入相关代码。</li>
-<li>影响 <a href="#dd-1wh9l9i-pp9tbd">编辑图谱</a>　打开草稿 · 将草稿中的功能和关联载入编辑器。</li>
-<li>影响 <a href="#dd-1wh9l9i-d7nfak">嵌入 README</a>　直接导出 · 未保存个人版本时，可以直接展示模型草稿。</li>
-</ul></details>
-
-<p><a name="dd-1wh9l9i-93xz92"></a><strong>查看源码</strong>　<a href="#dd-1wh9l9i">↑ 功能索引</a></p>
-<table>
-<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
-<tbody><tr>
-<td align="right"><a href="#dd-1wh9l9i-9bosyq">生成草稿</a></td>
-<td align="center"><strong>查看源码</strong><br>核对功能和关联两端的实现位置。</td>
-<td>—</td>
-</tr></tbody></table>
-<details><summary>查看 1 条关联的动作与影响</summary>
-<ul>
-<li>来自 <a href="#dd-1wh9l9i-9bosyq">生成草稿</a>　核对依据 · 从模型归纳的功能进入相关代码。</li>
-</ul></details>
-
-<p><a name="dd-1wh9l9i-l5rqqp"></a><strong>保存图谱</strong>　<a href="#dd-1wh9l9i">↑ 功能索引</a></p>
-<table>
-<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
-<tbody><tr>
-<td align="right"><a href="#dd-1wh9l9i-pp9tbd">编辑图谱</a></td>
-<td align="center"><strong>保存图谱</strong><br>将修改保存在本机，重新生成草稿也能保留。</td>
-<td><a href="#dd-1wh9l9i-d7nfak">嵌入 README</a></td>
-</tr></tbody></table>
-<details><summary>查看 2 条关联的动作与影响</summary>
-<ul>
-<li>来自 <a href="#dd-1wh9l9i-pp9tbd">编辑图谱</a>　保存修改 · 将当前版本设为默认展示的个人图谱。</li>
-<li>影响 <a href="#dd-1wh9l9i-d7nfak">嵌入 README</a>　导出个人版本 · 根据已保存的图谱生成 README 组件。</li>
-</ul></details>
-
-<p><a name="dd-1wh9l9i-d7nfak"></a><strong>嵌入 README</strong>　<a href="#dd-1wh9l9i">↑ 功能索引</a></p>
-<table>
-<thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
-<tbody><tr>
-<td align="right"><a href="#dd-1wh9l9i-9bosyq">生成草稿</a><br><a href="#dd-1wh9l9i-l5rqqp">保存图谱</a></td>
-<td align="center"><strong>嵌入 README</strong><br>生成可在 README 中逐项浏览的功能导航，或下载独立交互网页。</td>
-<td>—</td>
-</tr></tbody></table>
-<details><summary>查看 2 条关联的动作与影响</summary>
-<ul>
-<li>来自 <a href="#dd-1wh9l9i-9bosyq">生成草稿</a>　直接导出 · 未保存个人版本时，可以直接展示模型草稿。</li>
-<li>来自 <a href="#dd-1wh9l9i-l5rqqp">保存图谱</a>　导出个人版本 · 根据已保存的图谱生成 README 组件。</li>
-</ul></details>
+- 默认数据库位于 `.local/postgres`，通过私有 Unix 套接字连接。macOS 可用 `brew install postgresql@16` 安装。Linux 请确保 `pg_ctl`、`initdb`、`psql` 和 `createdb` 在 `PATH` 中。
+- 使用已有数据库时，在启动前将 `DATABASE_URL` 设为 DevDock 专用数据库的 `postgresql+psycopg://...` 地址。启动脚本会执行迁移。
+- 前端使用 `3100`，后端使用 `8100`。可打开 [API 文档](http://localhost:8100/docs)，或查看 `.local/web.log`、`.local/api.log` 和 `.local/checkouts.log`。
 
 </details>
 
-<!-- devdock-map:end -->
-
-导出内容不含源码引用，但功能名称和描述可能包含内部信息。发布前请检查内容。图谱更新后，需要重新导出并替换包含首尾 `devdock-map` 注释的完整区块，同时更新用到的 HTML 或 SVG 文件。
-
 ## 设置
 
-生成图谱和使用 Agent 都需要 DeerFlow Harness。首次使用时，在 DevDock 根目录准备兼容版本的运行环境。
+### 启用功能图谱和 Agent
+
+生成 AI 图谱和自然语言对话使用 DeerFlow Harness。首次配置时，从 DevDock 根目录执行以下命令，运行环境会放在相邻的 `deer-flow` 目录。
 
 ```sh
 git clone https://github.com/bytedance/deer-flow.git ../deer-flow
@@ -162,27 +292,46 @@ git -C ../deer-flow checkout --detach 83f1776cb11f88bad568ad06c597bf9e2c685d16
 (cd ../deer-flow/backend && uv sync --locked --no-dev --python 3.12)
 ```
 
-如果已有兼容环境，可在启动前设置 `DEVDOCK_DEERFLOW_PYTHON` 指向该环境的 Python。无需启动 DeerFlow 网页或网关。默认使用本机已登录的 Codex CLI，也可以在 [Agent 配置](http://localhost:3100/settings?tab=agents) 选择其他模型服务并测试连接。
+已有兼容环境时，可在启动前设置 `DEVDOCK_DEERFLOW_PYTHON` 指向对应的 Python。无需启动 DeerFlow 网页或网关。
 
-**数据范围**　工作台和编辑器直接使用你选中的本地目录。使用远程模型时，生成图谱或向 Agent 提问会将相关源码发给所选服务。小型项目的图谱分析可能包含索引范围内的全部非空行。请先确认仓库的数据使用要求。AI 建议的补丁需要你点击「应用修改」才会写入工作区。
+- **默认模型**　使用本机已登录的 Codex CLI。也可以在 [Agent 配置](http://localhost:3100/settings?tab=agents) 中添加其他模型服务并测试连接。
+- **项目偏好**　在仓库详情打开「项目指引与记忆」，为不同项目指定模型和约定。比如，让一个项目始终用 pnpm，另一个项目先读贡献指南。
+- **两种对话**　工作台 Agent 负责查找仓库、查看改动和委派只读调查。项目 Agent 在当前仓库里查证和修改。侧栏、浮窗和专注模式可随时切换。
+
+**数据会去哪儿？** 工作区、个人图谱和会话保存在本机。使用远程模型时，相关源码、图谱线索和已授权命令的输出片段会发给所选服务。小型项目的图谱分析可能包含索引范围内的全部非空行。请先确认仓库的数据使用要求。
+
+## 在 GitHub README 中展示
+
+在「项目脉络图」点击「嵌入 README」。有「我的图谱」时优先导出个人版本，否则使用模型草稿。
+
+| 想要的效果 | 选择 | 本仓库示例 |
+| --- | --- | --- |
+| 读者留在 GitHub，沿功能名跳到另一张关系卡 | README 导航 | 展开本页开头的「浏览功能图谱」 |
+| 点击相邻功能，原地切换中心 | 独立 HTML | [下载后离线打开](https://github.com/hekeyas/DevDock/raw/refs/heads/main/docs/examples/feature-map.html) · [查看 HTML 文件](docs/examples/feature-map.html) |
+| 在文档中放一张概览 | SVG 或 Mermaid | [以项目 Agent 为中心的 SVG](docs/examples/feature-map.svg) |
+
+GitHub 会[过滤 README 中的脚本](https://github.com/github/markup)，页内导航使用[自定义锚点](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#custom-anchors)。独立 HTML 自带样式，下载后无需启动服务。导出内容不含源码引用，功能名称和描述仍可能涉及内部信息，发布前请核对。
+
+本页图谱使用[同一份示例数据](docs/examples/export.mjs)生成。更新自己的 README 时，请替换包含首尾 `devdock-map` 注释的整个区块，并同步更新用到的 HTML 或 SVG。
 
 ## 开发与部署
 
-| 入口 | 内容 |
+| 从哪里读起 | 源码与文档 |
 | --- | --- |
-| [工作台指南](docs/workbench.md) | 仓库管理、编辑器、快捷键、分析范围和 Agent 设置 |
-| [项目架构与源码入口](DevDock项目总结.md) | 前后端协作、工具调用、上下文和源码索引 |
-| [功能图谱生成](backend/app/services/map_agent.py) · [手动编辑](backend/app/services/map_edits.py) | 基于源码生成草稿、校验引用和保存个人版本 |
-| [图谱界面](frontend/src/features/FeatureMap.tsx) · [README 导出](frontend/src/features/MapReadme.tsx) | 功能浏览、关联展示和导出 |
-| [官网部署](site/README.md) | 单独部署静态介绍页，配置公网 IP 证书和自动续期 |
+| 工作台怎么协作 | [工作台指南](docs/workbench.md) · [项目架构与源码入口](DevDock项目总结.md) |
+| 图谱如何生成、保存、导出 | [生成与校验](backend/app/services/map_agent.py) · [手动编辑](backend/app/services/map_edits.py) · [功能视图](frontend/src/features/FeatureMap.tsx) · [README 导出](frontend/src/features/MapReadme.tsx) |
+| Agent 如何选上下文、执行和验证 | [图谱检索](backend/app/services/agent_graph.py) · [任务工具](backend/app/services/agent_task.py) · [隔离执行](backend/app/services/agent_sandbox.py) · [补丁审阅](backend/app/services/project_agent.py) |
+| 怎样单独部署介绍页 | [官网本地预览、部署和 HTTPS 配置](site/README.md) |
 
-前端使用 Next.js、TypeScript、Primer 和 TanStack Query。后端使用 FastAPI、SQLAlchemy 和 PostgreSQL，启动后可查看 [API 文档](http://localhost:8100/docs)。仅开发工作台时无需安装 Go。
+前端使用 Next.js、TypeScript、Primer 和 TanStack Query，后端使用 FastAPI、SQLAlchemy 和 PostgreSQL。工作台默认只监听本机。公网官网仅展示样例，与本地仓库、编辑器和模型配置分开部署。
 
 ## 检查
 
 ```sh
 (cd backend && .venv/bin/python -m unittest discover -s tests)
 (cd frontend && pnpm test:readme && pnpm typecheck && pnpm build)
-# 仅检查独立官网时需要 Go 1.26 或更高版本
+# 可选：重新生成本页图谱、SVG 和独立 HTML，本例使用 Node.js 22.14
+node --experimental-strip-types docs/examples/export.mjs
+# 仅检查独立官网需要 Go 1.26 或更高版本
 (cd site && go test ./...)
 ```

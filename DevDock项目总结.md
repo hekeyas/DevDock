@@ -10,7 +10,8 @@ DevDock 是一个面向开发者的本地 AI 代码仓库工作台。开发者�
 | Git 工作区 | 查看工作区和暂存区差异、切换分支、快进拉取，沿提交图查看分叉与合并。从更改列表可以直接打开对应文件。 |
 | 浏览器编辑器 | 通过 code-server 打开当前仓库，编辑文件、使用终端并查看保存后的更改。终端调用本机的编译器和解释器，用户无需安装桌面版 VS Code。 |
 | 项目脉络图 | 从源码归纳功能和关联，沿着图谱核对代码位置。支持编辑、保存个人图谱，并导出 README 导航或独立交互网页。 |
-| Agent 对话 | 在浮动聊天窗中切换工作台 Agent 和项目 Agent。支持新建、恢复会话，查看本轮工具调用、所读文件和引用的项目记忆。 |
+| Agent 对话 | 工作台 Agent 和项目 Agent 支持侧栏、悬浮和专注模式。可切换历史会话、预览源码和补丁、查看本轮工具调用与项目记忆。 |
+| 测试与提交 | 项目 Agent 识别仓库的测试和构建命令。用户确认后可运行检查、提交指定文件、将当前分支推送到 GitHub。 |
 | 模型与项目设置 | 选择供应商、输入 API Key、获取模型列表并验证所选模型，也可使用已登录的本机 Codex CLI。工作台使用默认模型，各仓库可单独指定模型、项目指引和记忆。 |
 
 ## 二、技术架构
@@ -19,7 +20,7 @@ DevDock 是一个面向开发者的本地 AI 代码仓库工作台。开发者�
 
 ```mermaid
 flowchart TD
-    UI["浏览器工作台与悬浮聊天窗"] --> API["FastAPI"]
+    UI["浏览器工作台与 Agent 对话面板"] --> API["FastAPI"]
     API --> GH["GitHub CLI 与 GitHub API"]
     API --> DB["PostgreSQL"]
     DB --> Jobs["克隆任务进程"]
@@ -28,7 +29,11 @@ flowchart TD
     Editor --> Repo
     API --> Agent["DeerFlow Harness 与模型"]
     Agent --> Tools["DevDock 按页面和仓库提供的工具"]
-    Tools --> Repo
+    Tools --> Graph["功能图谱和源码索引"]
+    Tools --> Draft["内存草稿"]
+    Draft --> Check["授权后在临时副本执行命令"]
+    Check -->|结果和退出码| Agent
+    Draft -->|用户确认补丁| Repo
 ```
 
 DevDock 复用 DeerFlow Harness 的 Agent 工厂和 LangGraph 工具调用循环。DevDock 后端负责确定当前仓库、注册工具、校验参数和应用补丁。DeerFlow 网页与网关可以独立运行，使用 DevDock 的 Agent 只需可用的 Harness Python 环境。
@@ -40,7 +45,7 @@ DevDock 复用 DeerFlow Harness 的 Agent 工厂和 LangGraph 工具调用循环
 1. **工作台确定任务范围。** 当前页面绑定了仓库和打开的文件。工作台读取该页的 `SKILL.md`，依据 `allowed-tools` 确定这一轮能使用的工具。
 2. **项目 Agent 独立查证。** 工作台可以通过 `task` 委派一次只读调查。项目 Agent 在该仓库范围内使用 `list_files` 查找路径，用 `read_file` 阅读 README 或配置，再沿文件中出现的引用寻找实际入口。
 3. **结果回到原对话。** 项目 Agent 返回调查结果和所读文件，工作台据此作答。用户展开“本次上下文”，可以核对结论来自哪些文件。
-4. **修改需求进入补丁流程。** 如果用户接着要求调整入口，工作台可将原始请求和当前文件交给项目会话。项目 Agent 生成逐文件差异，由用户审阅后点击“应用修改”。
+4. **修改需求进入补丁流程。** 如果用户接着要求调整入口，工作台可将原始请求和当前文件交给项目会话。项目 Agent 先用 `plan` 制定计划，按需调用 `graph`、`search` 和文件工具，使用 `edit` 维护草稿。获得授权后，`run` 在离线副本中执行命令。模型根据输出修改草稿并重试，最后由用户审阅逐文件差异并点击“应用修改”。
 
 应用补丁前，后端重新检查仓库路径、分支、HEAD 提交以及目标文件的内容摘要和模式。例如，在预览补丁后手动编辑了同一文件，旧建议会失效，需要基于新内容重新生成。当前单次建议最多涉及 8 个 UTF-8 文件，每个文件最多 48 KiB，建议有效期为 30 分钟。
 
@@ -62,6 +67,8 @@ DevDock 复用 DeerFlow Harness 的 Agent 工厂和 LangGraph 工具调用循环
 
 在 DevDock 自身仓库选择「搜索全部符号」，输入 `ScopedConsole`，可沿「HTTP 请求」找到项目聊天的 POST 路由，查看处理函数 `project_request`，再沿其内部函数 `execute` 找到 `project_agent.ask`。点击「查看依据」可在图下方阅读对应的文件和行号。HTTP 边按方法和路径匹配，界面标为「推断」。
 
+在功能说明中点击「交给项目 Agent」，可以把这个功能和上下游关系带入对话。直接提问时，项目 Agent 也会按问题检索已有图谱。图谱过期时只参考功能描述与关联，不沿用原来的代码位置。
+
 选中函数后，点击「带入项目 Agent」，输入要修改的行为。Agent 收到选中节点、相邻关系及可读取的关联源码，回复中可查看实际读过的文件。应用补丁后，打开的脉络图会重新分析工作区。外部编辑导致版本变化时，可点击「重新分析」再选择节点。
 
 当前静态分析支持 Vue 单文件组件、模板组件引用、约定路由推断，以及仓库内可解析的导入、直接调用、JSX 组件引用与常见 FastAPI 装饰器。动态派发、运行时注册、第三方库内部调用和任意路径别名可能缺失。每次最多扫描 500 个源码文件、总计 10 MiB，脉络图单文件读取上限为 256 KiB，源码超出范围计入跳过数。项目 Agent 的编辑补丁仍限制为单文件 48 KiB。
@@ -81,6 +88,7 @@ make dev
 | --- | --- |
 | 一次聊天请求怎样进入系统？ | [工作台与项目 API](backend/app/api/desktop.py) |
 | 主 Agent 怎样选择工具、委派调查？ | [工作台 Agent](backend/app/services/workbench_agent.py) · [DeerFlow 运行入口](backend/app/services/deerflow_worker.py) |
+| 怎么选取相关功能并验证草稿？ | [图谱检索](backend/app/services/agent_graph.py) · [项目任务](backend/app/services/agent_task.py) · [隔离命令](backend/app/services/agent_sandbox.py) · [任务测试](backend/tests/test_agent_task.py) |
 | 哪些文件可读，补丁如何校验？ | [项目 Agent](backend/app/services/project_agent.py) |
 | 对话和项目记忆怎样保存？ | [会话上下文](backend/app/services/chat_context.py) · [项目配置与记忆](backend/app/services/project_preferences.py) |
 | 如何验证完整委派链路？ | [隔离仓库的工具循环测试](backend/tests/test_agent_tool_loop.py) |
