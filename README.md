@@ -3,7 +3,8 @@
 <p align="center"><strong>从源码到图谱，一气呵成。</strong></p>
 
 <p align="center">
-  <a href="#启动">本地安装</a> ·
+  <a href="#让-ai-安装-devdock">AI 安装</a> ·
+  <a href="#启动">手动安装</a> ·
   <a href="#项目脉络图">排查案例</a> ·
   <a href="#项目-agent">Agent 实录</a> ·
   <a href="docs/workbench.md">使用指南</a> ·
@@ -13,6 +14,21 @@
 用户点了「退货」，是哪一行代码把库存加了回来？
 
 **DevDock 是一款在本机运行的 Git 工作台。** 它把源码整理成可编辑的功能图谱。你可以沿着图谱追到具体代码，让项目 Agent 试改、跑测试，再亲自审阅补丁，决定是否提交和推送。
+
+## 让 AI 安装 DevDock
+
+在 macOS 或 Linux 上，把下面这段话复制给能操作本机终端的 **Codex、Claude Code** 等编程助手。装工作台无需先配置模型。
+
+```text
+请在本机安装并启动 DevDock。
+仓库地址为 https://github.com/hekeyas/DevDock
+复用已有仓库或克隆到新目录，先读根目录的 INSTALL.md，再检查环境、补齐依赖。保留现有代码和数据，提权或端口冲突时先问我。
+运行 make verify，告诉我验收结果、访问地址和停止方法。
+```
+
+[查看安装流程与故障处理](INSTALL.md) · [自己动手安装](#启动) · [用 DevDock 部署其他项目](#ai-部署)
+
+## 一图看懂 DevDock
 
 ![以项目 Agent 为中心的 DevDock 功能图谱。左侧是功能图谱与代码编辑器，右侧是审阅补丁和验证草稿。](docs/examples/feature-map.svg)
 
@@ -282,26 +298,27 @@ Codex 在一次原生会话内连续调用 DevDock 工具。同一个聊天里�
 
 | 用途 | 准备 |
 | --- | --- |
-| 仓库与启动脚本 | Git、GitHub CLI（`gh`）、Make、Bash、curl、tar |
+| 仓库与启动脚本 | Git、Make、Bash、curl、tar、lsof、ps。连接 GitHub 时再安装 `gh` |
 | 前端 | Node.js 22、pnpm 10（项目锁定 10.26.2） |
-| 后端 | Python 3.12 或 3.13、uv |
+| 后端 | uv 按仓库配置准备 Python 3.12。安装助手使用系统 Python 3.9+ |
 | 数据库 | PostgreSQL 16 服务端和命令行工具，或已有的 PostgreSQL 实例 |
 | Agent 离线执行 | macOS 使用 `sandbox-exec`，Linux 需要可用的 `/usr/bin/bwrap`。缺少隔离环境时仍可阅读源码和准备补丁 |
 
 ```sh
 git clone https://github.com/hekeyas/DevDock.git
 cd DevDock
-make install
-make dev
+make setup
 ```
 
-`make install` 安装前后端依赖并下载浏览器编辑器。启动后打开 [本地工作台](http://localhost:3100)，选择「导入仓库」打开已有 Git 目录或 worktree，也可登录 GitHub 后克隆仓库。按 `⌘ K` 或 `Ctrl K` 快速跳转。回到启动终端按 `Ctrl+C` 停止服务。
+`make setup` 检查环境、安装依赖和编辑器，启动本地数据库与工作台，并等待验收通过。在同一目录运行 `make verify` 复查，`make stop` 停止，`make setup` 再次启动。偏好前台运行时，可改用 `make install` 和 `make dev`，按 `Ctrl+C` 停止。
+
+启动后打开 [本地工作台](http://localhost:3100)，选择「导入仓库」打开已有 Git 目录或 worktree，也可登录 GitHub 后克隆仓库。按 `⌘ K` 或 `Ctrl K` 快速跳转。
 
 <details>
 <summary>数据库、端口与日志</summary>
 
 - 默认数据库位于 `.local/postgres`，通过私有 Unix 套接字连接。macOS 可用 `brew install postgresql@16` 安装。Linux 请确保 `pg_ctl`、`initdb`、`psql` 和 `createdb` 在 `PATH` 中。
-- 使用已有数据库时，在启动前将 `DATABASE_URL` 设为 DevDock 专用数据库的 `postgresql+psycopg://...` 地址。启动脚本会执行迁移。
+- 使用已有数据库时，先核对目标，再用 `make install` 和 `make dev`。在启动前将 `DATABASE_URL` 设为 DevDock 专用数据库的 `postgresql+psycopg://...` 地址。启动脚本会执行迁移。
 - 前端使用 `3100`，后端使用 `8100`。可打开 [API 文档](http://localhost:8100/docs)，或查看 `.local/web.log`、`.local/api.log` 和 `.local/checkouts.log`。
 
 </details>
@@ -355,9 +372,10 @@ GitHub 会[过滤 README 中的脚本](https://github.com/github/markup)，页�
 
 ## 检查
 
-完整后端测试包含一次离线 DeerFlow SDK 集成测试。请先按[模型设置](#设置)准备 DeerFlow 环境。
+完整后端测试包含一次离线 DeerFlow SDK 集成测试。请先按[模型设置](#设置)准备 DeerFlow 环境。单独验证安装助手只需 Python 3.9+。
 
 ```sh
+python3 -m unittest scripts.test_setup
 # 在固定版本上运行 DevDock 自测，不调用模型
 make eval
 # 任务回放会在临时仓库内运行测试，不调用模型

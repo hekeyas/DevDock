@@ -94,7 +94,6 @@ p {
 .meta,
 .chain p,
 .plain,
-.requirements li,
 .terminal > div,
 .terminal button,
 .switcher {
@@ -959,16 +958,38 @@ details p a,
   font-size: 15px;
   color: var(--muted);
 }
-.requirements {
-  padding: 0;
-  margin: 23px 0;
-  display: grid;
-  gap: 7px;
-  list-style: none;
-  font-size: 14px;
+.install-mode {
+  display: flex;
+  width: max-content;
+  padding: 4px;
+  margin: 23px 0 17px;
+  background: #e9ebf5;
+  border-radius: 24px;
 }
-.requirements .icon {
-  color: #4a9582;
+.install-mode button {
+  padding: 8px 19px;
+  border-radius: 21px;
+  font-size: 14px;
+  font-weight: 590;
+  color: var(--muted);
+}
+.install-mode button:hover {
+  color: var(--accent);
+}
+.install-mode [aria-pressed="true"] {
+  color: white;
+  background: var(--accent);
+  box-shadow: 0 3px 8px #4839b32b;
+}
+.install-mode [aria-pressed="true"]:hover {
+  color: white;
+}
+#install-prompt {
+  color: #f0f1ff;
+  padding: 20px 24px 24px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.95;
 }
 .plain {
   color: var(--accent);
@@ -992,10 +1013,15 @@ details p a,
 }
 .terminal button {
   margin-left: auto;
-  color: white;
+  border-radius: 8px;
+  padding: 7px 12px;
+  background: #e7e4ff;
+  color: #362598;
+  font-weight: 620;
 }
 .terminal button:hover {
-  color: #c2bcff;
+  color: #261582;
+  background: white;
 }
 .terminal pre {
   white-space: pre-wrap;
@@ -1010,15 +1036,9 @@ details p a,
   margin-top: 16px;
   line-height: 1.9;
 }
-.after code,
-kbd {
+.after code {
+  white-space: nowrap;
   color: var(--ink);
-}
-kbd {
-  font-size: 12px;
-  border: 1px solid #d8dbe7;
-  padding: 1px 4px;
-  border-radius: 4px;
 }
 .faq {
   align-items: start;
@@ -1407,6 +1427,13 @@ textarea {
   }
   .chain code {
     font-size: 11px;
+  }
+  #install-prompt {
+    font-size: 14px;
+    padding: 15px 18px 18px;
+  }
+  .terminal > div {
+    padding: 12px 16px;
   }
   .terminal pre,
   .diff {

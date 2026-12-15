@@ -21,7 +21,7 @@
         >
         <nav aria-label="站点导航">
           <a href="#play">功能图谱</a><a href="#highlights">功能亮点</a
-          ><a href="#features">排查案例</a><a href="#install">本地安装</a
+          ><a href="#features">排查案例</a><a href="#install">AI 安装</a
           ><a href="#faq">常见问题</a>
         </nav>
         <button id="motion" aria-label="滚动动效" aria-pressed="true" hidden>
@@ -81,7 +81,7 @@
                   ><svg class="icon" aria-hidden="true">
                     <use href="./icons.svg#Terminal" />
                   </svg>
-                  安装指南
+                  让 AI 安装
                   <svg class="icon" aria-hidden="true">
                     <use href="./icons.svg#ArrowRight" /></svg
                 ></a>
@@ -429,69 +429,73 @@
       <section id="install" class="setup">
         <div class="wrap section install-grid">
           <div>
-            <div class="label">02 <i></i> 本地安装</div>
-            <h2>四行命令，开工有谱。</h2>
-            <p>在 macOS 或 Linux 上备齐工具，打开终端。</p>
-            <ul class="requirements">
-              <li>
-                <svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#Check" />
-                </svg>
-                Git、GitHub CLI、Make、Bash
-              </li>
-              <li>
-                <svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#Check" />
-                </svg>
-                Node.js 22、pnpm 10.26.2
-              </li>
-              <li>
-                <svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#Check" />
-                </svg>
-                Python 3.12 或 3.13、uv
-              </li>
-              <li>
-                <svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#Check" />
-                </svg>
-                PostgreSQL 16 服务端及命令行工具
-              </li>
-            </ul>
-            <a
-              class="plain"
-              href="https://github.com/hekeyas/DevDock#readme"
+            <div class="label">02 <i></i> 本地安装 · macOS / Linux</div>
+            <h2>一句话，开工有谱。</h2>
+            <p id="ai-guide">
+              把提示词发给能使用本机终端的 Codex 或 Claude&nbsp;Code。<br />查环境、装依赖、验收工作台，交给它跑一趟。
+            </p>
+            <p id="manual-guide" hidden>
+              备好 Git、Make、Python 3.9+、uv、Node.js 22、pnpm 10 和 PostgreSQL 16。完整清单见安装指南。
+            </p>
+            <div class="install-mode" role="group" aria-label="安装方式" hidden>
+              <button aria-controls="ai-install ai-guide" aria-pressed="true">交给 AI</button>
+              <button aria-controls="manual-install manual-guide" aria-pressed="false">手动安装</button>
+            </div>
+            <a class="plain"
+              href="https://github.com/hekeyas/DevDock/blob/main/INSTALL.md"
               target="_blank"
               rel="noreferrer"
-              >查看安装详解
+              >安装指南与常见故障
               <svg class="icon" aria-hidden="true">
                 <use href="./icons.svg#ArrowUpRight" /></svg
             ></a>
           </div>
           <div>
-            <div class="terminal">
-              <div>
-                <svg class="icon" aria-hidden="true">
-                  <use href="./icons.svg#Terminal" />
-                </svg>
-                终端
-                <button data-copy="commands">
+            <div id="ai-install">
+              <div class="terminal">
+                <div>
                   <svg class="icon" aria-hidden="true">
-                    <use href="./icons.svg#Copy" />
+                    <use href="./icons.svg#Workflow" />
                   </svg>
-                  复制命令
-                </button>
+                  给编程助手
+                  <button data-copy="install-prompt">
+                    <svg class="icon" aria-hidden="true">
+                      <use href="./icons.svg#Copy" />
+                    </svg>
+                    复制提示词
+                  </button>
+                </div>
+                <p id="install-prompt">请在本机安装并启动 DevDock。
+仓库地址为 https://github.com/hekeyas/DevDock
+复用已有仓库或克隆到新目录，先读根目录的 INSTALL.md，再检查环境、补齐依赖。保留现有代码和数据，提权或端口冲突时先问我。
+运行 make verify，告诉我验收结果、访问地址和停止方法。</p>
               </div>
-              <pre><code id="commands">git clone https://github.com/hekeyas/DevDock.git
-cd DevDock
-make install
-make dev</code></pre>
+              <p class="after">复制后发给助手才会开始安装。启动工作台无需先配置模型。</p>
             </div>
-            <p class="after">
-              首次安装会下载编辑器，正好伸个懒腰。启动后打开
-              <code>http://localhost:3100</code>。在终端按 <kbd>Ctrl</kbd> +
-              <kbd>C</kbd> 停止服务。
-            </p>
+            <div id="manual-install">
+              <div class="terminal">
+                <div>
+                  <svg class="icon" aria-hidden="true">
+                    <use href="./icons.svg#Terminal" />
+                  </svg>
+                  在终端运行
+                  <button data-copy="commands">
+                    <svg class="icon" aria-hidden="true">
+                      <use href="./icons.svg#Copy" />
+                    </svg>
+                    复制命令
+                  </button>
+                </div>
+                <pre><code id="commands">git clone https://github.com/hekeyas/DevDock.git
+cd DevDock
+make setup</code></pre>
+              </div>
+              <p class="after">
+                验收通过后，打开
+                <code>http://127.0.0.1:3100</code>。在安装目录执行
+                <code>make stop</code> 停止服务。
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -525,14 +529,13 @@ make dev</code></pre>
           <details>
             <summary>画图谱、问 Agent，先配什么？</summary>
             <p>
-              照着<a
+              默认用本机已登录的 Codex CLI。想换模型？照着<a
                 href="https://github.com/hekeyas/DevDock#设置"
                 rel="noreferrer"
                 target="_blank"
                 >配置指南</a
               >
-              装好 DeerFlow。默认用本机已登录的 Codex CLI。想换模型？去「Agent
-              配置」。
+              装好 DeerFlow，再到「Agent 配置」里选择模型。
             </p>
           </details>
           <details>

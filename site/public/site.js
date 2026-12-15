@@ -436,13 +436,37 @@ function focusGraph() {
 window.addEventListener("load", () => requestAnimationFrame(focusGraph));
 window.addEventListener("hashchange", focusGraph);
 
+const modes = $(".install-mode");
+function selectInstallMode(active) {
+  for (const button of modes.querySelectorAll("button")) {
+    const selected = button === active;
+    button.setAttribute("aria-pressed", String(selected));
+    for (const id of button.getAttribute("aria-controls").split(" ")) {
+      document.getElementById(id).hidden = !selected;
+    }
+  }
+  $(".install-grid h2").textContent =
+    active === modes.firstElementChild ? "一句话，开工有谱。" : "三行命令，开工有谱。";
+}
+for (const button of modes.querySelectorAll("button")) {
+  button.onclick = () => selectInstallMode(button);
+}
+selectInstallMode(modes.querySelector("button"));
+modes.hidden = false;
+
+const copyMessages = {
+  repo: "仓库地址已复制",
+  commands: "命令已复制，请粘贴到终端",
+  "install-prompt": "提示词已复制，请发给本机编程助手",
+};
 let timer;
 const manual = $("#manual");
 $("#manual button").onclick = () => manual.close();
 document.querySelectorAll("[data-copy]").forEach((btn) => {
   btn.onclick = async () => {
+    const target = btn.dataset.copy;
     const text =
-      btn.dataset.copy === "repo" ? repo : $("#commands").textContent;
+      target === "repo" ? repo : document.getElementById(target).textContent;
     try {
       if (navigator.clipboard) await navigator.clipboard.writeText(text);
       else {
@@ -459,10 +483,7 @@ document.querySelectorAll("[data-copy]").forEach((btn) => {
         }
       }
       const toast = $(".toast");
-      toast.textContent =
-        btn.dataset.copy === "repo"
-          ? "仓库地址已复制"
-          : "命令已复制，请粘贴到终端";
+      toast.textContent = copyMessages[target];
       toast.hidden = false;
       clearTimeout(timer);
       timer = setTimeout(() => (toast.hidden = true), 2000);
