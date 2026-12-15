@@ -15,7 +15,7 @@ import { desktop } from "@/lib/api/desktop";
 import a from "./AgentConsole.module.css";
 
 export type Preview =
-  | { kind: "source"; path: string; line?: number }
+  | { kind: "source"; path: string; line?: number; version?: string }
   | { kind: "patch"; patch: string; files: string[] };
 
 function Source({
@@ -23,11 +23,13 @@ function Source({
   path,
   close,
   line = 1,
+  version: expected,
 }: {
   id: number;
   path: string;
   close: () => void;
   line?: number;
+  version?: string;
 }) {
   const [at, setAt] = useState(line);
   const { revealDocument } = useWorkbench();
@@ -37,27 +39,45 @@ function Source({
     queryKey: ["project-map", id],
     queryFn: ({ signal }) => desktop<{ version: string }>(base, { signal }),
     retry: false,
+    enabled: !expected,
   });
-  const version = graph.data?.version;
+  const version = expected ?? graph.data?.version;
+  const radius = expected ? 9 : 4;
   const excerpt = useQuery({
-    queryKey: ["project-map-source", id, version, path, at],
+    queryKey: [
+      expected ? "agent-evidence" : "project-map-source",
+      id,
+      version,
+      path,
+      at,
+    ],
     queryFn: ({ signal }) =>
       desktop<{ start: number; lines: string[] }>(
         base +
           "/source?" +
-          new URLSearchParams({ path, line: String(at), version: version! }),
+          new URLSearchParams({
+            path,
+            line: String(at),
+            version: version!,
+            ...(expected ? { evidence: "true" } : {}),
+          }),
         { signal },
       ),
     enabled: !!version,
+    ...(expected ? { gcTime: 0, refetchOnMount: "always" as const } : {}),
     retry: false,
   });
-  const error = graph.error ?? excerpt.error;
-  const data = excerpt.data;
+  const error = (expected ? null : graph.error) ?? excerpt.error;
+  const data = expected && excerpt.isFetching ? undefined : excerpt.data;
   return (
     <>
       <div className={a.filepath}>{path}</div>
       {error ? (
-        <p role="alert">{error.message}</p>
+        <p role="alert">
+          {expected && error.message.includes("工作区已变化")
+            ? "源码已更新，请重新定位后再查看。"
+            : error.message}
+        </p>
       ) : data ? (
         <pre className={a.source}>
           {data.lines.map((text, i) => (
@@ -76,7 +96,7 @@ function Source({
           title="向上查看"
           aria-label="向上查看"
           disabled={at <= 1}
-          onClick={() => setAt(Math.max(1, at - 4))}
+          onClick={() => setAt(Math.max(1, at - radius))}
         >
           <ChevronUpIcon />
         </button>
@@ -84,8 +104,8 @@ function Source({
           type="button"
           title="向下查看"
           aria-label="向下查看"
-          disabled={!data || data.start + data.lines.length <= at + 4}
-          onClick={() => setAt(at + 4)}
+          disabled={!data || data.start + data.lines.length <= at + radius}
+          onClick={() => setAt(at + radius)}
         >
           <ChevronDownIcon />
         </button>
@@ -156,7 +176,7 @@ export function AgentPreview({
       </header>
       {preview.kind === "source" ? (
         <Source
-          key={preview.path + ":" + preview.line}
+          key={preview.path + ":" + preview.line + ":" + preview.version}
           id={id}
           close={close}
           {...preview}

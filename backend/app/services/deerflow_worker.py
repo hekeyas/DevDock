@@ -14,6 +14,7 @@ from deerflow.models import create_chat_model
 from deerflow.agents.middlewares.dangling_tool_call_middleware import (
     DanglingToolCallMiddleware,
 )
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.tools import StructuredTool
@@ -21,8 +22,28 @@ from langgraph.errors import GraphRecursionError
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import PrivateAttr
 
-from app.services import agent_model, agent_settings
+from app.services import agent_model, agent_settings, agent_trace
 from app.services.errors import DesktopError, ToolBudgetExceeded
+
+
+class ModelEvents(BaseCallbackHandler):
+    """Send only timings boundaries and provider-reported usage to the host."""
+
+    def on_chat_model_start(self, serialized, messages, *, run_id, **kw):
+        print(json.dumps({"model_event": "start", "id": str(run_id)}), flush=True)
+
+    def on_llm_end(self, response, *, run_id, **kw):
+        usage = None
+        if response.generations and response.generations[0]:
+            message = getattr(response.generations[0][0], "message", None)
+            usage = agent_trace.token_counts(getattr(message, "usage_metadata", None))
+        print(
+            json.dumps({"model_event": "end", "id": str(run_id), "usage": usage}),
+            flush=True,
+        )
+
+    def on_llm_error(self, error, *, run_id, **kw):
+        print(json.dumps({"model_event": "error", "id": str(run_id)}), flush=True)
 
 
 class DockModel(BaseChatModel):
@@ -91,7 +112,8 @@ class DockModel(BaseChatModel):
                 + "\n"
                 + prompt
             )
-        answer = self._complete(prompt, final)
+        usage = {}
+        answer = self._complete(prompt, final, usage)
         if available and "tool" in answer["step"]:
             if self._remaining is not None:
                 self._remaining -= 1
@@ -112,6 +134,8 @@ class DockModel(BaseChatModel):
                     answer["step"]["final"] if available else answer, ensure_ascii=False
                 )
             )
+        if usage:
+            message.usage_metadata = {**usage, "total_tokens": sum(usage.values())}
         return ChatResult(generations=[ChatGeneration(message=message)])
 
     _schema: dict = PrivateAttr()
@@ -144,10 +168,8 @@ def invoke(request):
     if role == "project":
         model._remaining = request.get("tool_limit")
     if connection.provider == "codex":
-        model._complete = lambda prompt, shape: agent_model._codex(
-            prompt, shape, options
-        )
-    elif connection.vendor and connection.vendor != "openai-compatible":
+        raise DesktopError("Codex 请求应进入原生会话。", 400)
+    if connection.vendor and connection.vendor != "openai-compatible":
         preset = ManagedModel(
             provider=connection.vendor, model=options.model, api_key=connection.api_key
         ).runtime_config()
@@ -164,8 +186,8 @@ def invoke(request):
             model_overrides={"timeout": 145, "max_retries": 0},
         )
     else:
-        model._complete = lambda prompt, shape: agent_model._api(
-            prompt, shape, options, connection
+        model._complete = lambda prompt, shape, counts: agent_model._api(
+            prompt, shape, options, connection, usage=counts
         )
     graph = create_deerflow_agent(
         model,
@@ -177,7 +199,10 @@ def invoke(request):
     )
     result = graph.invoke(
         {"messages": [("user", request["prompt"])]},
-        {"recursion_limit": max(24, 2 * request.get("tool_limit", 10) + 4)},
+        {
+            "callbacks": [ModelEvents()],
+            "recursion_limit": max(24, 2 * request.get("tool_limit", 10) + 4),
+        },
     )
     return json.loads(result["messages"][-1].text)
 

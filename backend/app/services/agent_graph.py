@@ -110,7 +110,8 @@ class TaskMap:
             for value, key, item in ranking
             if (key == exact if exact else value > 0)
         ][:4]
-        if not matches and (initial or not query):
+        fallback = not matches and (initial or not query)
+        if fallback:
             matches = [item for _, _, item in ranking[:3]]
         selected = {m["id"] for m in matches}
         links = []
@@ -175,6 +176,7 @@ class TaskMap:
         )
         return {
             "source": self.source,
+            "fallback": fallback,
             "version": self.version,
             "revision": self.revision,
             "stale": self.stale,

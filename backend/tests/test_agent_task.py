@@ -2,6 +2,8 @@
 
 import json
 import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 import tempfile
 import time
 import unittest
@@ -74,37 +76,67 @@ def report(version):
 
 # Substitute the model transport only. The tool observations, SDK, filesystem,
 # subprocesses and patch application are real. No network or model account.
-CLI = r"""#!/usr/bin/env python3
-import sys, json
-from pathlib import Path
-args=sys.argv
-history=json.loads(sys.stdin.read().split('\n',2)[-1])
-results=[json.loads(m['content']) for m in history if m['role']=='tool']
-def call(tool,arg):
-    return dict(tool=tool,argument=arg if isinstance(arg,str) else json.dumps(arg))
-n=len(results)
-if n==0:
-    step=call('plan','检查结算关系\n按件计费\n运行订单断言')
-elif n==1:
-    step=call('graph','结算订单')
-elif n==2:
-    assert results[-1]['links'][0]['source']=='选择数量'
-    step=call('search','def total')
-elif n==3:
-    step=call('read_file',results[-1]['matches'][0]['path'])
-elif n==4:
-    step=call('edit',dict(path=results[-1]['path'],find='return 0',content='return count'))
-elif n in (5,7):
-    assert results[-1]['changed']==['total.py']
-    step=call('run',dict(argv=['python3','verify.py']))
-elif n==6:
-    assert results[-1]['exit']==1 and 'unit price is 2' in results[-1]['output']
-    step=call('edit',dict(path='total.py',find='return count',content='return count * 2'))
-else:
-    assert results[-1]['exit']==0 and 'verified' in results[-1]['output']
-    step=dict(final=dict(reply='订单断言通过',workflow='none',commit_message='fix: 按件计费',edits=[]))
-Path(args[args.index('-o')+1]).write_text(json.dumps(dict(step=step)))
-"""
+def fixture_step(prompt):
+    history = json.loads(prompt.split("\n", 2)[-1])
+    results = [json.loads(m["content"]) for m in history if m["role"] == "tool"]
+
+    def call(tool, arg):
+        return dict(
+            tool=tool, argument=arg if isinstance(arg, str) else json.dumps(arg)
+        )
+
+    n = len(results)
+    if n == 0:
+        step = call("plan", "检查结算关系\n按件计费\n运行订单断言")
+    elif n == 1:
+        step = call("graph", "结算订单")
+    elif n == 2:
+        assert results[-1]["links"][0]["source"] == "选择数量"
+        step = call("search", "def total")
+    elif n == 3:
+        step = call("read_file", results[-1]["matches"][0]["path"])
+    elif n == 4:
+        step = call(
+            "edit",
+            dict(path=results[-1]["path"], find="return 0", content="return count"),
+        )
+    elif n in (5, 7):
+        assert results[-1]["changed"] == ["total.py"]
+        step = call("run", dict(argv=["python3", "verify.py"]))
+    elif n == 6:
+        assert results[-1]["exit"] == 1 and "unit price is 2" in results[-1]["output"]
+        step = call(
+            "edit",
+            dict(path="total.py", find="return count", content="return count * 2"),
+        )
+    else:
+        assert results[-1]["exit"] == 0 and "verified" in results[-1]["output"]
+        step = dict(
+            final=dict(
+                reply="订单断言通过",
+                citations=["E1"],
+                workflow="none",
+                commit_message="fix: 按件计费",
+                edits=[],
+            )
+        )
+    return {"step": step}
+
+
+class FixtureAPI(BaseHTTPRequestHandler):
+    def do_POST(self):
+        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        step = fixture_step(payload["messages"][-1]["content"])
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(
+            json.dumps(
+                {"choices": [{"message": {"content": json.dumps(step)}}]}
+            ).encode()
+        )
+
+    def log_message(self, *args):
+        pass
 
 
 class ProjectTaskTests(unittest.TestCase):
@@ -195,18 +227,53 @@ class ProjectTaskTests(unittest.TestCase):
         data = desktop.PageAgentRequest(
             message="结算订单", page=skill.path, version=skill.version
         )
+        with patch.object(project_agent, "structured", side_effect=AssertionError):
+            preview = desktop.retrieve_sources(repo, data)
+        self.assertEqual(preview["hits"][0]["path"], "total.py")
+        self.assertNotIn("snippet", preview["hits"][0])
         normal = desktop.project_request(repo, data)
+        self.assertEqual(normal["context"]["retrieval"]["hits"], preview["hits"])
         self.assertEqual(normal["context"]["map"]["source"], "用户图谱")
         data.source_page = f"/local/{repo}/map"
         data.graph_version = self.index["version"]
         data.graph_feature = "ai:0"
         data.graph_revision = "f" * 32
+        self.assertEqual(
+            desktop.retrieve_sources(repo, data)["hits"][0]["path"], "quantity.py"
+        )
         focused = desktop.project_request(repo, data)
         self.assertEqual(focused["files"], ["quantity.py"])
         data.graph_revision = "b" * 32
+        with self.assertRaises(DesktopError) as invalid:
+            desktop.retrieve_sources(repo, data)
+        self.assertEqual(invalid.exception.status, 409)
         with self.assertRaises(DesktopError) as error:
             desktop.project_request(repo, data)
         self.assertEqual(error.exception.status, 409)
+
+    def test_agent_receives_evidence_but_cannot_edit_without_full_read(self):
+        def investigate(prompt, *args, tools, **kw):
+            self.assertIn("def total(count)", prompt)
+            tools.dispatch("plan", "核对结算")
+            change = json.dumps(dict(path="total.py", content="draft"))
+            self.assertIn("error", tools.dispatch("edit", change))
+            first = tools.dispatch("retrieve", "verified")
+            self.assertIn("verified", first[0]["snippet"])
+            tools.dispatch("read_file", "total.py")
+            tools.dispatch("edit", change)
+            self.assertNotIn(
+                "total.py", [r["path"] for r in tools.dispatch("retrieve", "total")]
+            )
+            self.assertIn("error", tools.dispatch("retrieve", "total"))
+            return {"reply": "ok", "edits": [], "citations": [first[0]["id"], "E999"]}
+
+        response = self.ask(investigate)
+        result = response["context"]["retrieval"]
+        self.assertEqual(result["rounds"], 3)
+        self.assertEqual(
+            [r["path"] for r in result["hits"] if r["cited"]], ["verify.py"]
+        )
+        self.assertNotIn("snippet", str(result))
 
     def test_read_only_no_execution_or_drafts(self):
         def investigate(prompt, *args, tools, **kw):
@@ -327,17 +394,27 @@ class ProjectTaskTests(unittest.TestCase):
 
     @unittest.skipUnless(agent_sandbox.backend(), "requires OS command isolation")
     def test_real_sdk_corrects_failure_without_mutating_worktree(self):
-        fake = self.tmp / "codex"
-        fake.write_text(CLI)
-        fake.chmod(0o700)
-        with (
-            patch.dict(
-                os.environ, {"PATH": str(self.tmp) + os.pathsep + os.environ["PATH"]}
-            ),
-            patch.object(agent_progress, "approval", return_value="task") as grant,
-        ):
+        api = self.enterContext(ThreadingHTTPServer(("127.0.0.1", 0), FixtureAPI))
+        thread = Thread(target=api.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(api.shutdown)
+        self.connection = agent_settings.Connection(
+            provider="api",
+            model="offline-fixture",
+            base_url=f"http://127.0.0.1:{api.server_port}",
+        )
+        with patch.object(agent_progress, "approval", return_value="task") as grant:
             answer = self.ask()
         grant.assert_called_once()
+        trace = answer["context"]["trace"]
+        self.assertEqual(trace["engine"], "deerflow")
+        self.assertEqual(trace["requests"], 9)
+        self.assertEqual(trace["metered"], 0)
+        self.assertEqual(trace["tools"], 8)
+        self.assertEqual(
+            [s["exit"] for s in trace["steps"] if s["name"] == "run"], [1, 0]
+        )
         task = answer["context"]["task"]
         self.assertEqual([c["exit"] for c in task["commands"]], [1, 0])
         self.assertTrue(task["current"])

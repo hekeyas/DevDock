@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from app.api.desktop import login, router as desktop
 from app.db.session import Session
+from app.services import local_release, native_codex
 from app.services.editor import editor
 from app.services.github import DesktopError
 
@@ -18,6 +19,8 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        await asyncio.to_thread(local_release.close_all)
+        await asyncio.to_thread(native_codex.close_all)
         await asyncio.to_thread(editor.close)
         await login.cancel()
 
@@ -27,6 +30,8 @@ app = FastAPI(title="DevDock API", version="0.1.0", lifespan=lifespan)
 
 @app.exception_handler(RequestValidationError)
 async def invalid_input(request: Request, exc: RequestValidationError):
+    if "/deployment/" in request.url.path:
+        return JSONResponse({"detail": "请检查部署参数并重新确认。"}, status_code=422)
     if request.url.path.startswith("/api/v1/desktop/settings/agents"):
         # FastAPI's default validation response includes the submitted input.
         return JSONResponse(

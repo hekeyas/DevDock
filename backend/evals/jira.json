@@ -1,0 +1,19 @@
+{
+  "repo": "oldboyxx/jira_clone",
+  "commit": "26a9e77b1789fef9cb43edb5d6018cf1663cf035",
+  "cases": [
+    ["Where is the new list position calculated when dragging an issue between columns?","client/src/Project/Board/Lists/index.jsx","calculateIssueListPosition"],
+    ["Only My Issues and Recently Updated filter buttons","client/src/Project/Board/Filters/index.jsx","Only My Issues"],
+    ["How is the current user ID used when filtering the visible issues?","client/src/Project/Board/Lists/List/index.jsx","if (myOnly"],
+    ["Which view shows the newest comments first in issue details?","client/src/Project/Board/IssueDetails/Comments/index.jsx","sortByNewest(issue.comments"],
+    ["Where is the delete comment confirmation message rendered?","client/src/Project/Board/IssueDetails/Comments/Comment/index.jsx","delete this comment"],
+    ["Who calculates the time tracking bar width?","client/src/Project/Board/IssueDetails/EstimateTracking/TrackingWidget/index.jsx","calculateTrackingBarWidth"],
+    ["Where do we show ten recent issues when the search term is empty?","client/src/Project/IssueSearch/index.jsx","slice(0, 10)"],
+    ["When are users notified that changes to project settings have been saved?","client/src/Project/ProjectSettings/index.jsx","toast.success"],
+    ["Where is the copy link button mounted for a board issue?","client/src/Project/Board/IssueDetails/index.jsx","<CopyLinkButton"],
+    ["Server side issue search by title and description","api/src/controllers/issues.ts","ILIKE"],
+    ["Where does the backend create and update comment entities?","api/src/controllers/comments.ts","updateEntity(Comment"],
+    ["How is the initial position of a new issue calculated by the API?","api/src/controllers/issues.ts","Math.min("]
+  ],
+  "absent": ["地外卫星轨道校准", "quasarSpectrometerTelemetry"]
+}

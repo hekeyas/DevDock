@@ -1,0 +1,20 @@
+{
+  "repo": "bytedance/deer-flow",
+  "commit": "83f1776cb11f88bad568ad06c597bf9e2c685d16",
+  "subdir": "backend/app",
+  "cases": [
+    ["How does a channel reserve space for a message before it enters the inbound queue?", "channels/message_bus.py", "def reserve_inbound("],
+    ["Which language is chosen for replies to a channel owner?", "channels/reply_locale.py", "def resolve_reply_locale("],
+    ["How is the inbound deduplication store selected for multiple workers?", "channels/dedupe_store.py", "def make_inbound_dedupe_store("],
+    ["When trimming run messages to a page, when do we keep the last rows instead of the first?", "gateway/pagination.py", "return rows[-limit:]"],
+    ["What happens to a running skill export if the HTTP client disconnects?", "gateway/skill_export.py", "asyncio.wait((task, disconnected)"],
+    ["Where is the percentage of a model's context window calculated from token usage?", "gateway/context_usage.py", "percentage = round("],
+    ["How are markdown fences removed from the rewritten user prompt?", "gateway/routers/input_polish.py", "strip_markdown_code_fence("],
+    ["Where can a deleted document be restored from trash?", "gateway/routers/trash.py", "def restore_trash_document("],
+    ["How does the server enforce the audio size limit while streaming voice input?", "gateway/routers/voice_input.py", "len(audio) + len(chunk)"],
+    ["Where are the configured file upload limits loaded?", "gateway/routers/uploads.py", "def _get_upload_limits("],
+    ["Can I preview the next scheduled runs of a cron expression?", "gateway/routers/scheduled_tasks.py", "def preview_cron_schedule("],
+    ["How does a scheduled notification decide whether to include the result summary?", "scheduler/notification_text.py", "def wants_result_summary("]
+  ],
+  "absent": ["地外卫星轨道校准", "quasarSpectrometerTelemetry"]
+}

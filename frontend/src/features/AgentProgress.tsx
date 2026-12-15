@@ -2,10 +2,12 @@ import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { desktop } from "@/lib/api/desktop";
 import { CommandRequest, Plan, type Decision } from "./AgentTask";
+import { AgentTrace, type Trace } from "./AgentTrace";
 import m from "./ProjectMap.module.css";
 
 interface Status {
   started: number;
+  trace?: Trace;
   plan?: string[];
   pending?: Decision;
   state: string;
@@ -15,17 +17,20 @@ export function AgentProgress({
   runId,
   onFinish,
   compact,
+  failed,
 }: {
   runId: string;
   onFinish?: (state: string) => void;
   compact?: boolean;
+  failed?: boolean;
 }) {
   const q = useQuery({
     queryKey: ["agent-progress", runId],
     queryFn: () => desktop<Status | null>("/agents/progress/" + runId),
     enabled: !!runId,
     retry: false,
-    refetchInterval: 1000,
+    refetchInterval: failed ? false : 1000,
+    refetchOnMount: failed ? "always" : true,
     refetchIntervalInBackground: true,
   });
   const r = q.data;
@@ -38,6 +43,10 @@ export function AgentProgress({
     )
       onFinish?.(r?.state ?? "missing");
   }, [r, q.isSuccess, onFinish, q.dataUpdatedAt]);
+  if (failed)
+    return r?.trace && r.state !== "running" ? (
+      <AgentTrace trace={r.trace} />
+    ) : null;
   if (compact)
     return (
       <>
@@ -58,6 +67,9 @@ export function AgentProgress({
           ))}
           {q.error && <p>进度暂时不可用，正在重连…</p>}
         </details>
+        {r?.trace && (
+          <AgentTrace trace={r.trace} live={r.state === "running"} />
+        )}
         {!!r?.plan?.length && <Plan steps={r.plan} />}
         {r?.pending && (
           <CommandRequest

@@ -395,7 +395,7 @@
   font-size: 13px;
 }
 .readFiles summary,
-.progress summary {
+.progress > details:first-child > summary {
   padding: 4px 6px;
   border-radius: 5px;
   width: fit-content;
@@ -513,11 +513,15 @@
   border-radius: 8px;
   cursor: pointer;
 }
-.delivery:hover {
+.delivery:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.delivery:enabled:hover {
   background: var(--accent-soft);
   color: var(--link);
 }
-@container thread (max-width:560px) {
+@container thread (max-width:670px) {
   .composeTools:has(.delivery) .hint {
     display: none;
   }
@@ -525,7 +529,7 @@
     margin-left: auto;
   }
 }
-@container thread (max-width:380px) {
+@container thread (max-width:485px) {
   .delivery span {
     display: none;
   }

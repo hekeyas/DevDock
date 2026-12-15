@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <title>DevDock · 源码检索评测</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #f6f8fc;
+      color: #19233f;
+      font:
+        15px/1.62 system-ui,
+        sans-serif;
+      margin: 0;
+      --line: #dfe4ef;
+      --violet: #5447c4;
+    }
+    main {
+      max-width: 1060px;
+      padding: 32px 25px 64px;
+      margin: auto;
+    }
+    header,
+    .header,
+    .filter {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 18px;
+    }
+    header b {
+      display: flex;
+      align-items: center;
+      font-size: 20px;
+      gap: 10px;
+    }
+    svg {
+      background: var(--violet);
+      border-radius: 10px;
+      padding: 5px;
+    }
+    h1 {
+      text-wrap: balance;
+      margin: 30px 0 3px;
+      letter-spacing: -0.04em;
+      font-size: clamp(27px, 4.5vw, 36px);
+    }
+    h2 {
+      font-size: 20px;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    p,
+    small,
+    header,
+    footer,
+    label,
+    th,
+    .muted {
+      color: #536481;
+    }
+    p {
+      margin: 4px 0 22px;
+    }
+    header b,
+    strong {
+      color: #19233f;
+    }
+    section {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 22px 24px;
+      margin: 16px 0;
+    }
+    .header {
+      justify-content: space-between;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .metrics section {
+      margin: 0;
+      padding: 18px 20px;
+    }
+    .metrics strong {
+      display: block;
+      margin: 2px 0;
+      font: 650 29px/1.35 system-ui;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+    .metrics section:first-child {
+      background: var(--violet);
+      border-color: var(--violet);
+      color: white;
+    }
+    .metrics section:first-child :is(small, strong) {
+      color: white;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      margin: 10px 0 12px;
+    }
+    th,
+    td {
+      padding: 10px 4px;
+      border-bottom: 1px solid #edf0f6;
+      text-align: right;
+      white-space: nowrap;
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+      width: 24%;
+    }
+    th {
+      font-size: 13px;
+      font-weight: 500;
+    }
+    tr:last-child td {
+      border: 0;
+    }
+    tbody tr:last-child td {
+      color: var(--violet);
+      font-weight: 650;
+    }
+    .bar {
+      width: 38%;
+      padding-inline: 18px 28px;
+    }
+    .bar div {
+      height: 9px;
+      border-radius: 6px;
+      background: #eef0f8;
+    }
+    .bar b {
+      display: block;
+      height: 100%;
+      border-radius: 6px;
+      background: #a4afd0;
+    }
+    tr:last-child .bar b {
+      background: var(--violet);
+    }
+    input,
+    select {
+      font: inherit;
+      color: #243051;
+      background: white;
+      border-radius: 9px;
+      border: 1px solid #d5dcec;
+      padding: 8px 11px;
+      max-width: 100%;
+      font-size: 14px;
+    }
+    input {
+      flex: 1;
+      min-width: 170px;
+    }
+    select {
+      min-width: 0;
+      text-overflow: ellipsis;
+    }
+    .filter {
+      margin: 18px 0;
+    }
+    details {
+      border-top: 1px solid var(--line);
+      padding: 13px 2px;
+    }
+    summary {
+      cursor: pointer;
+      overflow-wrap: anywhere;
+    }
+    summary:hover,
+    details[open] summary {
+      color: var(--violet);
+    }
+    summary b {
+      float: right;
+      font-size: 12px;
+      line-height: 1.8;
+      font-weight: 500;
+      border-radius: 6px;
+      margin: 0 0 5px 10px;
+      padding: 1px 7px;
+    }
+    .good {
+      color: #17644e;
+      background: #e7f6f0;
+    }
+    .partial {
+      color: #87520e;
+      background: #fff3d8;
+    }
+    .miss {
+      color: #a23347;
+      background: #ffedf1;
+    }
+    .sub {
+      padding-left: 18px;
+      font-size: 13px;
+      color: #51637f;
+      overflow-wrap: anywhere;
+    }
+    code {
+      font:
+        13px/1.7 ui-monospace,
+        Menlo,
+        monospace;
+      overflow-wrap: anywhere;
+      color: #354263;
+    }
+    ol {
+      margin: 5px 0;
+      padding-left: 24px;
+    }
+    footer {
+      font-size: 13px;
+    }
+    @media (max-width: 680px) {
+      main {
+        padding: 16px 12px 32px;
+      }
+      section {
+        padding: 16px 12px;
+      }
+      .metrics {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .metrics section {
+        padding: 12px;
+      }
+      .metrics strong {
+        font-size: 23px;
+      }
+      .bar {
+        display: none;
+      }
+      table,
+      th {
+        font-size: 12px;
+      }
+      .filter > * {
+        width: 100%;
+      }
+      select {
+        font-size: 13px;
+      }
+      summary {
+        font-size: 14px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <b
+        ><svg
+          width="34"
+          height="34"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="white"
+          stroke-width="1.8"
+        >
+          <rect x="2" y="2" width="8" height="8" rx="2" />
+          <rect x="14" y="14" width="8" height="8" rx="2" />
+          <path d="M5 10v7q0 2 2 2h7M19 14V7q0-2-2-2h-7" /></svg
+        >DevDock</b
+      >
+      <small>离线评测　/　首次检索</small>
+    </header>
+    <h1>从提问到源码，找得有多准？</h1>
+    <p id="intro"></p>
+    <div class="metrics" id="metrics"></div>
+    <section>
+      <div class="header">
+        <h2>检索策略对比</h2>
+        <select id="scope" aria-label="评测范围">
+          <option value="all">全部样本</option>
+        </select>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>检索方式</th>
+            <th class="bar">前五命中占比</th>
+            <th>Hit@1</th>
+            <th>Hit@5</th>
+            <th>MRR@5</th>
+          </tr>
+        </thead>
+        <tbody id="methods"></tbody>
+      </table>
+      <small id="subset"></small>
+    </section>
+    <section>
+      <div class="header">
+        <h2>逐题核对</h2>
+        <small id="count" aria-live="polite"></small>
+      </div>
+      <div class="filter">
+        <select id="filter" aria-label="按检索结果筛选">
+          <option value="any">全部结果</option>
+          <option value="miss">未命中目标文件</option>
+          <option value="partial">只命中文件</option>
+          <option value="good">命中标注片段</option>
+          <option value="changed">等权和加权的排名不同</option>
+        </select>
+        <input
+          type="search"
+          id="search"
+          aria-label="搜索问题或文件名"
+          placeholder="搜索问题或目标文件"
+        />
+      </div>
+      <div id="cases"></div>
+    </section>
+    <footer id="notes"></footer>
+  </main>
+  <script id="data" type="application/json">
+    <!-- evaluation -->
+  </script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const { runs, summary } = JSON.parse($("data").textContent);
+    const {
+      questions: n,
+      methods: { hybrid: h },
+    } = summary;
+    const labels = { bm25: "BM25", equal: "等权融合", hybrid: "加权融合" };
+    const el = (tag, text, cls) => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      if (cls) node.className = cls;
+      return node;
+    };
+    const percent = (hits, total) => ((100 * hits) / total).toFixed(1) + "%";
+    const hitType = (c) =>
+      c.snippet ? "good" : c.rank.hybrid ? "partial" : "miss";
+    const statuses = { good: "命中片段", partial: "仅文件", miss: "未命中" };
+    const splits = { development: "开发集", holdout: "留出集" };
+    $("intro").textContent =
+      runs.length +
+      " 个固定版本，" +
+      runs.reduce((s, r) => s + r.files, 0) +
+      " 个索引文件，" +
+      n +
+      " 道定位题。每次只看前五个文件，不调用模型。";
+    for (const [title, value, caption] of [
+      ["前五命中文件", percent(h.hit5, n), h.hit5 + " / " + n + " 道"],
+      ["首位命中文件", percent(h.hit1, n), h.hit1 + " / " + n + " 道"],
+      ["命中标注片段", summary.snippet5 + " / " + n, "候选含目标代码"],
+      ["热检索 P95", summary.p95_ms + " ms", "不含建图和模型"],
+    ]) {
+      const box = el("section", title);
+      box.append(el("strong", value), el("small", caption));
+      $("metrics").append(box);
+    }
+    for (const split of new Set(runs.map((r) => r.split)))
+      $("scope").add(new Option(splits[split], split));
+    for (const run of runs) $("scope").add(new Option(run.repo, run.repo));
+    function render() {
+      const scope = $("scope").value;
+      const group = runs.filter((r) =>
+        ["all", r.split, r.repo].includes(scope),
+      );
+      const rows = group.flatMap((r) => r.cases.map((c) => ({ ...c, run: r })));
+      $("methods").replaceChildren();
+      for (const [id, name] of Object.entries(labels)) {
+        const ranks = rows.map((c) => c.rank[id]).filter(Boolean);
+        const tr = el("tr", ""),
+          bar = el("td", "", "bar"),
+          track = el("div", ""),
+          fill = el("b", "");
+        fill.style.width = percent(ranks.length, rows.length);
+        track.append(fill);
+        bar.append(track);
+        tr.append(
+          el("td", name),
+          bar,
+          el("td", ranks.filter((x) => x === 1).length + "/" + rows.length),
+          el("td", ranks.length + "/" + rows.length),
+          el(
+            "td",
+            (ranks.reduce((s, x) => s + 1 / x, 0) / rows.length).toFixed(4),
+          ),
+        );
+        $("methods").append(tr);
+      }
+      const neg = group.flatMap((r) => r.absent);
+      $("subset").textContent =
+        "加权融合命中标注片段 " +
+        rows.filter((c) => c.snippet).length +
+        "/" +
+        rows.length +
+        "。无关问题返回空结果 " +
+        neg.filter((c) => !c.results).length +
+        "/" +
+        neg.length +
+        "。MRR@5 取前五名内目标文件排名倒数的均值，未命中计零。";
+      const filter = $("filter").value,
+        q = $("search").value.trim().toLowerCase();
+      const filtered = rows.filter(
+        (c) =>
+          (filter === "any" ||
+            hitType(c) === filter ||
+            (filter === "changed" && c.rank.hybrid !== c.rank.equal)) &&
+          (c.query + " " + c.target).toLowerCase().includes(q),
+      );
+      $("count").textContent = filtered.length + " / " + rows.length + " 道";
+      $("cases").replaceChildren();
+      for (const c of filtered) {
+        const d = el("details", ""),
+          title = el("summary", ""),
+          type = hitType(c);
+        title.append(
+          el("b", statuses[type], type),
+          document.createTextNode(c.query),
+        );
+        const r = c.run;
+        const meta = el(
+          "div",
+          r.repo +
+            (r.subdir ? "/" + r.subdir : "") +
+            " @ " +
+            r.commit.slice(0, 8) +
+            " · " +
+            splits[r.split],
+          "sub",
+        );
+        const body = el("div", "", "sub");
+        body.append(
+          el("div", "标注位置"),
+          el("code", c.target + ":" + c.line + "  ·  " + c.marker),
+        );
+        body.append(
+          el(
+            "p",
+            Object.entries(labels)
+              .map(
+                ([k, v]) =>
+                  v + " " + (c.rank[k] ? "第 " + c.rank[k] + " 名" : "未命中"),
+              )
+              .join("　"),
+          ),
+        );
+        const list = el("ol", "");
+        for (const path of c.candidates) {
+          const li = el("li", "");
+          li.append(el("code", path));
+          list.append(li);
+        }
+        body.append(el("div", "加权融合返回的候选（文件及中心行）"), list);
+        d.append(title, meta, body);
+        $("cases").append(d);
+      }
+      if (!filtered.length) $("cases").append(el("p", "没有符合条件的题目。"));
+    }
+    $("scope").onchange = render;
+    $("filter").onchange = render;
+    $("search").oninput = render;
+    render();
+    $("notes").textContent =
+      "顶部数字为全量样本。开发集用于调整检索策略，留出集在策略固定后评测。使用静态图谱，无人工选中的功能。每题标注一个文件和一段原文，行号取首次出现位置。无关题在各仓库复用。命中率只衡量首次定位，不能代表模型回答或任务完成率。";
+  </script>
+</html>

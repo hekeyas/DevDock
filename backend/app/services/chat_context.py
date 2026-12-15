@@ -6,7 +6,7 @@ from sqlalchemy import select, update
 
 from app.db.models import AgentChat, ChatExchange
 from app.db.session import Session
-from app.services import agent_model
+from app.services import agent_model, native_codex
 from app.services.errors import DesktopError
 
 
@@ -133,8 +133,13 @@ def run(scope, data, execute, connection, repo_id=None, *, compact_history=True)
         if chat.revision != data.revision:
             raise DesktopError("会话已有新消息，请重新加载。", 409)
         history = []
+        reports = []
+        facts = []
         for row in exchanges(db, chat, chat.summarized):
             answer = json.loads(row.response)
+            # These can be recorded by the host after a model turn has ended.
+            reports.extend(answer.get("reports", []))
+            facts = answer.get("facts", [])
             history.extend(
                 [
                     {"role": "user", "text": row.question},
@@ -166,50 +171,59 @@ def run(scope, data, execute, connection, repo_id=None, *, compact_history=True)
     recent = len(history) // 2
     if summary:
         history.insert(0, {"role": "assistant", "text": "先前对话摘要：" + summary})
-    answer = execute(history)
-    context = answer.setdefault("context", {})
-    context.update({"recent": recent, "summary": summary, "page": data.page})
-    with Session.begin() as db:
-        updated = db.execute(
-            update(AgentChat)
-            .where(
-                AgentChat.id == data.chat_id,
-                AgentChat.scope == scope,
-                AgentChat.revision == data.revision,
+    # Only the winning database revision may publish a warm native thread.
+    with native_codex.conversation(
+        scope,
+        data.chat_id,
+        data.revision,
+        data.page,
+        data.version,
+        host_updates="\n".join([*reports, *facts])[-3000:],
+    ):
+        answer = execute(history)
+        context = answer.setdefault("context", {})
+        context.update({"recent": recent, "summary": summary, "page": data.page})
+        with Session.begin() as db:
+            updated = db.execute(
+                update(AgentChat)
+                .where(
+                    AgentChat.id == data.chat_id,
+                    AgentChat.scope == scope,
+                    AgentChat.revision == data.revision,
+                )
+                .values(
+                    revision=data.revision + 1,
+                    summary=summary,
+                    summarized=summarized,
+                    updated=datetime.now(timezone.utc),
+                    **({"title": data.message[:40]} if not data.revision else {}),
+                )
             )
-            .values(
-                revision=data.revision + 1,
-                summary=summary,
-                summarized=summarized,
-                updated=datetime.now(timezone.utc),
-                **({"title": data.message[:40]} if not data.revision else {}),
-            )
-        )
-        if updated.rowcount != 1:
-            raise DesktopError("会话已有新消息，请重新加载。", 409)
-        if repo_id is not None and answer.get("remember"):
-            from app.services.project_preferences import remember
+            if updated.rowcount != 1:
+                raise DesktopError("会话已有新消息，请重新加载。", 409)
+            if repo_id is not None and answer.get("remember"):
+                from app.services.project_preferences import remember
 
-            remember(db, repo_id, answer["remember"], data.chat_id)
-        if answer.get("origin"):
-            detail = (
-                f"已生成 {len(answer['changed'])} 个文件的修改预览。"
-                if answer["changed"]
-                else answer["reply"][:3000]
+                remember(db, repo_id, answer["remember"], data.chat_id)
+            if answer.get("origin"):
+                detail = (
+                    f"已生成 {len(answer['changed'])} 个文件的修改预览。"
+                    if answer["changed"]
+                    else answer["reply"][:3000]
+                )
+                report(
+                    db,
+                    answer["origin"],
+                    f"项目 Agent 已读取 {len(answer['files'])} 个文件。" + detail,
+                )
+            db.add(
+                ChatExchange(
+                    chat_id=data.chat_id,
+                    position=data.revision + 1,
+                    question=data.message,
+                    response=json.dumps(answer, ensure_ascii=False),
+                    page=data.page,
+                    version=data.version,
+                )
             )
-            report(
-                db,
-                answer["origin"],
-                f"项目 Agent 已读取 {len(answer['files'])} 个文件。" + detail,
-            )
-        db.add(
-            ChatExchange(
-                chat_id=data.chat_id,
-                position=data.revision + 1,
-                question=data.message,
-                response=json.dumps(answer, ensure_ascii=False),
-                page=data.page,
-                version=data.version,
-            )
-        )
-    return answer
+        return answer

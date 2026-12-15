@@ -12,32 +12,49 @@ from app.services import agent_settings, project_agent, workbench_agent
 from app.services.page_skills import load
 
 
-# The CLI fixture chooses its next call from observations it actually received.
-CLI = """#!/usr/bin/env python3
+# An actual stdio subprocess chooses calls from the observations it receives.
+CLI = r"""#!/usr/bin/env python3
 import json, sys
-from pathlib import Path
-args = sys.argv
-schema = json.loads(Path(args[args.index('--output-schema') + 1]).read_text())
-prompt = sys.stdin.read()
-history = json.loads(prompt.split('\\n', 2)[-1])
-results = [json.loads(m['content']) for m in history if m['role'] == 'tool']
-options = schema['properties']['step']['anyOf']
-tools = options[0]['properties']['tool']['enum']
-if 'task' in tools:
-    step = ({'tool':'task','argument':'追踪应用入口'} if not results else
-            {'final':{'reply':results[-1]['report'],'action':'answer','target':'','value':'','visibility':'private'}})
-elif not results:
-    step = {'tool':'list_files','argument':'readme'}
-elif len(results)==1:
-    step = {'tool':'read_file','argument':results[-1]['paths'][0]}
-elif len(results)==2:
-    step = {'tool':'read_file','argument':results[-1]['content'].strip()}
-elif len(results)==3:
-    step = {'tool':'read_file','argument':'../secret'}
+def send(**data):
+    print(json.dumps(data), flush=True)
+def receive():
+    return json.loads(sys.stdin.readline())
+assert sys.argv[1:3] == ['app-server', '--stdio']
+send(id=receive()['id'], result={})
+assert receive()['method']=='initialized'
+start=receive()
+assert start['method']=='thread/start'
+params=start['params']
+assert params['environments']==[] and params['ephemeral'] and params['sandbox']=='read-only'
+tools = [item['name'] for item in params['dynamicTools']]
+send(id=start['id'],result={"thread":{"id":"thread1"},"model":"offline-fixture"})
+turn = receive()
+assert turn['method']=='turn/start'
+send(id=turn['id'],result={"turn":{"id":"turn1"}})
+context=dict(threadId="thread1",turnId="turn1")
+def call(name,arg):
+    assert 'devdock_' + name in tools
+    send(id=name,method="item/tool/call",params=dict(**context,callId=str(call.n),tool="devdock_"+name,arguments={"argument":arg}))
+    result=receive()["result"]
+    call.n+=1
+    usage()
+    return json.loads(result["contentItems"][0]["text"])
+call.n=0
+def usage():
+    send(method="thread/tokenUsage/updated",params=dict(**context,tokenUsage={"total":{"inputTokens":100*call.n,"outputTokens":3*call.n}}))
+if 'devdock_task' in tools:
+    report=call("task","追踪应用入口")
+    final=dict(reply=report["report"],action="answer",target="",value="",visibility="private")
 else:
-    assert 'error' in results[-1] and results[2]['path']=='src/start.txt'
-    step = {'final':{'reply':results[2]['content']}}
-Path(args[args.index('-o') + 1]).write_text(json.dumps({'step':step}))
+    first=call("list_files","readme")
+    doc=call("read_file",first["paths"][0])
+    source=call("read_file",doc["content"].strip())
+    assert "error" in call("read_file","../secret") and source["path"]=="src/start.txt"
+    final=dict(reply=source["content"])
+send(method="item/completed",params=dict(**context,item={"type":"agentMessage","text":json.dumps(final)}))
+call.n+=1
+usage()
+send(method="turn/completed",params=dict(**context,turn={"id":"turn1","status":"completed"}))
 """
 
 
@@ -77,7 +94,12 @@ class ToolLoopTest(unittest.TestCase):
                 "status": "ready",
             }
             with patch.dict(
-                os.environ, {"PATH": str(folder) + os.pathsep + os.environ["PATH"]}
+                os.environ,
+                {
+                    "PATH": str(folder) + os.pathsep + os.environ["PATH"],
+                    "CODEX_HOME": tmp,
+                    "DEVDOCK_DEERFLOW_PYTHON": "/absent",
+                },
             ):
                 answer = workbench_agent.plan(
                     "入口在哪里？",

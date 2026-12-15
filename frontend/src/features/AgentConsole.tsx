@@ -3,6 +3,7 @@
 import type { GraphTarget } from "./ProjectMap";
 import { usePathname } from "next/navigation";
 import { AgentTaskReport, type TaskContext } from "./AgentTask";
+import { AgentTrace, type Trace } from "./AgentTrace";
 import { AgentProgress } from "./AgentProgress";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,8 +12,10 @@ import { useWorkbench, type AgentPage } from "@/components/WorkbenchContext";
 import type { RepositoryDraft } from "./RepositoryAgent";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  SearchIcon,
   HubotIcon,
   GitCommitIcon,
+  RocketIcon,
   SyncIcon,
   ArrowUpIcon,
   PlusIcon,
@@ -42,6 +45,11 @@ import s from "./Dock.module.css";
 import { AgentModel } from "./AgentModel";
 import { AgentDelivery } from "./AgentDelivery";
 import { AgentPreview, type Preview } from "./AgentPreview";
+import {
+  AnswerSources,
+  SourceSearch,
+  type RetrievalResult,
+} from "./AgentRetrieval";
 import a from "./AgentConsole.module.css";
 
 interface Handoff {
@@ -77,7 +85,14 @@ interface Reply {
   proposal?: string | null;
   reports?: string[];
   applied?: boolean;
-  workflow?: "none" | "review" | "test" | "commit" | "push" | "commit_push";
+  workflow?:
+    | "none"
+    | "review"
+    | "test"
+    | "commit"
+    | "push"
+    | "commit_push"
+    | "deploy";
   origin?: { chat: string; position: number };
   remember?: string;
   candidate?: string;
@@ -85,6 +100,8 @@ interface Reply {
   context?: TaskContext & {
     page: string;
     recent: number;
+    retrieval?: RetrievalResult;
+    trace?: Trace;
     graph?: { label: string; path: string; line: number };
     summary: string;
     branch?: string;
@@ -120,6 +137,23 @@ type AgentMessage = {
   graph?: GraphTarget;
   handoff?: QueuedHandoff;
 };
+
+function requestContext(args: AgentMessage) {
+  return {
+    message: args.message,
+    page: args.page,
+    version: args.version,
+    active_file: args.activeFile,
+    graph_node: args.graph?.node,
+    graph_version: args.graph?.version,
+    graph_feature: args.graph?.feature,
+    graph_revision: args.graph?.revision,
+    graph_area: args.graph?.area,
+    origin_chat: args.handoff?.origin,
+    origin_position: args.handoff?.position,
+    source_page: args.handoff?.source_page ?? args.sourcePage,
+  };
+}
 
 function OperationButton({
   op,
@@ -510,6 +544,9 @@ function ContextDetails({
   }
   return (
     <>
+      {id !== undefined && c?.retrieval && (
+        <AnswerSources result={c.retrieval} preview={preview} />
+      )}
       {(c || files.length > 0) && (
         <details className={a.readFiles}>
           <summary>
@@ -702,6 +739,34 @@ function ScopedConsole({
       document.removeEventListener("focusin", outside);
     };
   }, [visible]);
+  function composerMessage(version: string): AgentMessage {
+    return {
+      message: text.trim(),
+      page: ws.path,
+      version,
+      repoId: id,
+      account: id === undefined ? (account.data?.login ?? "") : "",
+      graph: onMap ? (target ?? undefined) : undefined,
+      sourcePage:
+        id !== undefined && !location.pathname.endsWith("/agent")
+          ? location.pathname
+          : undefined,
+      activeFile: location.pathname.endsWith("/editor")
+        ? new URLSearchParams(location.search).get("file")
+        : undefined,
+    };
+  }
+  const lookup = useMutation({
+    mutationFn: (args: AgentMessage) =>
+      sendDesktop<RetrievalResult>(
+        "/checkouts/" + args.repoId + "/agent/retrieve",
+        requestContext(args),
+      ),
+    onError: (error) => {
+      if (error.message.includes("技能已更新")) ws.reload();
+    },
+  });
+  const { reset: resetLookup } = lookup;
   const [runId, setRunId] = useState("");
   const ask = useMutation({
     mutationFn: async (args: AgentMessage) => {
@@ -737,18 +802,7 @@ function ScopedConsole({
         {
           chat_id: current.id,
           revision: current.revision,
-          message: args.message,
-          page: args.page,
-          version: args.version,
-          active_file: args.activeFile,
-          graph_node: args.graph?.node,
-          graph_version: args.graph?.version,
-          graph_feature: args.graph?.feature,
-          graph_revision: args.graph?.revision,
-          graph_area: args.graph?.area,
-          origin_chat: args.handoff?.origin,
-          origin_position: args.handoff?.position,
-          source_page: args.handoff?.source_page ?? args.sourcePage,
+          ...requestContext(args),
           use_memory: flags.read,
           suggest_memory: flags.suggest,
         },
@@ -807,6 +861,20 @@ function ScopedConsole({
     (tool) => tool.id === "project_review",
   );
   const { mutate, isPending } = ask;
+  useEffect(() => {
+    resetLookup();
+  }, [
+    resetLookup,
+    chatId,
+    text,
+    target,
+    id,
+    ws.path,
+    skillVersion,
+    isPending,
+    onMap,
+  ]);
+  const locating = id !== undefined && !isPending && !lookup.isIdle;
   const draft = isPending && !ask.variables.handoff ? "" : text;
   useLayoutEffect(() => {
     if (!visible) return;
@@ -850,7 +918,7 @@ function ScopedConsole({
     });
   }, [id, ready, skillVersion, isPending, queued, ws.path, client, mutate]);
   useLayoutEffect(() => {
-    if (!visible || (!turns.length && !isPending)) return;
+    if (!visible || (!turns.length && !isPending && !locating)) return;
     const log = thread.current!;
     // Keep the latest message in view on resize unless the reader scrolled up.
     let atEnd = true;
@@ -869,7 +937,7 @@ function ScopedConsole({
       observer.disconnect();
       log.removeEventListener("scroll", onScroll);
     };
-  }, [chatId, turns.length, isPending, visible]);
+  }, [chatId, turns.length, isPending, visible, locating, lookup.status]);
   function choose(next: string) {
     if (ask.isPending || next === chatId) return;
     setSelected(next);
@@ -1044,39 +1112,43 @@ function ScopedConsole({
           role="log"
           aria-label={scope + " 对话"}
         >
-          {!turns.length && ready && !ask.isPending && !ask.error && (
-            <div className={a.welcome}>
-              <div className={a.spark}>
-                <SparkleFillIcon size={26} />
+          {!turns.length &&
+            !locating &&
+            ready &&
+            !ask.isPending &&
+            !ask.error && (
+              <div className={a.welcome}>
+                <div className={a.spark}>
+                  <SparkleFillIcon size={26} />
+                </div>
+                <h2>
+                  {id === undefined
+                    ? "今天，从哪儿开工？"
+                    : onMap && target
+                      ? target.label
+                      : "这次想完成什么？"}
+                </h2>
+                <p>
+                  {id === undefined
+                    ? "找仓库、查改动，或准备一个新项目。"
+                    : "说说目标，我会查图谱、读代码，改好再请你过目。"}
+                </p>
+                <div>
+                  {presets.map((p) => (
+                    <button
+                      key={p}
+                      onClick={() => {
+                        setText(p);
+                        input.current?.focus();
+                      }}
+                    >
+                      {p}
+                      <ArrowUpRightIcon size={16} />
+                    </button>
+                  ))}
+                </div>
               </div>
-              <h2>
-                {id === undefined
-                  ? "今天，从哪儿开工？"
-                  : onMap && target
-                    ? target.label
-                    : "这次想完成什么？"}
-              </h2>
-              <p>
-                {id === undefined
-                  ? "找仓库、查改动，或准备一个新项目。"
-                  : "说说目标，我会查图谱、读代码，改好再请你过目。"}
-              </p>
-              <div>
-                {presets.map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => {
-                      setText(p);
-                      input.current?.focus();
-                    }}
-                  >
-                    {p}
-                    <ArrowUpRightIcon size={16} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+            )}
           {turns.map((turn, i) => (
             <article
               key={chatId + ":" + i}
@@ -1091,6 +1163,9 @@ function ScopedConsole({
                     {scope}
                   </div>
                   <MarkdownPreview source={turn.text} />
+                  {turn.result?.context?.trace && (
+                    <AgentTrace trace={turn.result.context.trace} />
+                  )}
                   {turn.result?.context && (
                     <AgentTaskReport
                       context={turn.result.context}
@@ -1144,9 +1219,21 @@ function ScopedConsole({
                     />
                   )}
                   {id !== undefined &&
+                    turn.result?.workflow === "deploy" &&
+                    (!turn.result.proposal || turn.result.applied) && (
+                      <Link
+                        href={"/local/" + id + "?view=deploy"}
+                        className={s.button}
+                        onNavigate={revealDocument}
+                      >
+                        <RocketIcon size={16} /> 打开 AI 部署
+                      </Link>
+                    )}
+                  {id !== undefined &&
                     skillVersion &&
                     canReview &&
                     turn.result &&
+                    turn.result.workflow !== "deploy" &&
                     (turn.result.applied ||
                       (!turn.result.proposal &&
                         turn.result.workflow &&
@@ -1191,7 +1278,10 @@ function ScopedConsole({
               </div>
             </>
           )}
-          {ask.error && (
+          {!locating && ask.error && runId && id !== undefined && (
+            <AgentProgress key={runId} compact failed runId={runId} />
+          )}
+          {!locating && ask.error && (
             <Problem
               message={ask.error.message}
               retry={
@@ -1202,6 +1292,14 @@ function ScopedConsole({
               }
             />
           )}
+          {locating && (
+            <SourceSearch
+              preview={setPreview}
+              result={lookup.data}
+              error={lookup.error}
+              close={resetLookup}
+            />
+          )}
         </div>
         {ws.error && <Problem message={ws.error} retry={ws.reload} />}
         <form
@@ -1209,21 +1307,7 @@ function ScopedConsole({
           onSubmit={(e) => {
             e.preventDefault();
             if (text.trim() && !ask.isPending && ready && ws.skill)
-              ask.mutate({
-                message: text.trim(),
-                page: ws.path,
-                version: ws.skill.version,
-                repoId: id,
-                account: id === undefined ? (account.data?.login ?? "") : "",
-                graph: onMap ? (target ?? undefined) : undefined,
-                sourcePage:
-                  id !== undefined && !location.pathname.endsWith("/agent")
-                    ? location.pathname
-                    : undefined,
-                activeFile: location.pathname.endsWith("/editor")
-                  ? new URLSearchParams(location.search).get("file")
-                  : undefined,
-              });
+              ask.mutate(composerMessage(ws.skill.version));
           }}
         >
           {onMap && target && (
@@ -1300,6 +1384,28 @@ function ScopedConsole({
               </div>
             </details>
             <AgentModel id={id} visible={visible} disabled={ask.isPending} />
+            {id !== undefined && (
+              <button
+                className={a.delivery}
+                type="button"
+                aria-label="定位源码"
+                title={
+                  text.trim()
+                    ? "在本地检索源码，不调用模型"
+                    : "先输入问题或关键词，再定位源码"
+                }
+                disabled={
+                  !text.trim() || lookup.isPending || ask.isPending || !ready
+                }
+                onClick={() => {
+                  if (skillVersion)
+                    lookup.mutate(composerMessage(skillVersion));
+                }}
+              >
+                <SearchIcon size={17} />
+                <span>定位源码</span>
+              </button>
+            )}
             {id !== undefined && canReview && (
               <button
                 className={a.delivery}

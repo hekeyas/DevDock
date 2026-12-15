@@ -599,7 +599,7 @@ def focus(graph, node_id, version):
     return {"node": nodes[node_id], "relations": rel[:24]}
 
 
-def excerpt(root, path, line, version):
+def excerpt(root, path, line, version, *, radius=4):
     graph = build(root)
     focus(graph, path, version)
     if not any(n["kind"] == "file" and n["id"] == path for n in graph["nodes"]):
@@ -610,5 +610,5 @@ def excerpt(root, path, line, version):
     lines = source.splitlines()
     if line < 1 or line > max(1, len(lines)):
         raise DesktopError("源码行号无效。", 422)
-    start = max(1, line - 4)
-    return {"start": start, "lines": lines[start - 1 : line + 4]}
+    start = max(1, line - radius)
+    return {"start": start, "lines": lines[start - 1 : line + radius]}

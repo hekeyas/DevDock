@@ -111,7 +111,6 @@ def plan(
                 "当前记录": skill.params,
                 "当前文件": active_file,
                 "本机仓库": inventory[:250] if set(allowed) & LOCAL_ACTIONS else [],
-                "对话": history,
                 "请求": message,
             },
             ensure_ascii=False,
@@ -124,6 +123,8 @@ def plan(
             "visibility": {"type": "string", "enum": ["private", "public"]},
         },
         connection=connection,
+        history=history,
+        continuity=(str(root), skill.path),
         tools=tools,
     )
     result = resolve(intent, skill, items, root, message, active_file, connection)

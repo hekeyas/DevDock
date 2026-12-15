@@ -20,7 +20,9 @@ def parse(argument):
 
 
 class ProjectTask:
-    def __init__(self, root, paths, graph, files, reader, *, editable, executable):
+    def __init__(
+        self, root, paths, graph, files, reader, *, retrieval, editable, executable
+    ):
         self.root = root
         self.paths = paths
         self.graph = graph
@@ -42,6 +44,10 @@ class ProjectTask:
                 self.lookup,
             ),
             "list_files": Tool("按路径关键词列出仓库文件。", self.list_files),
+            "retrieve": Tool(
+                "按功能描述、标识符或关键词检索原始源码和关联位置。可追加两次，每次最多三个文件，跳过已改草稿。",
+                lambda query: retrieval.retrieve(query, drafts=self.drafts),
+            ),
             "search": Tool(
                 "在项目文本和草稿中搜索字面关键词，返回匹配行。", self.search
             ),
@@ -49,6 +55,8 @@ class ProjectTask:
                 "按仓库相对路径阅读当前草稿或原文件和目录指引。", self.read
             ),
         }
+        if retrieval is None:
+            del capabilities["retrieve"]
         if editable:
             capabilities["edit"] = Tool(
                 '在内存中试改，不写真实文件。argument 为 JSON 字符串 {"path":"相对路径","find":"唯一原文","content":"替换内容"}。'

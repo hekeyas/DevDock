@@ -12,7 +12,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
@@ -31,6 +31,8 @@ from app.services import (
     page_skills,
     project_agent,
     project_delivery,
+    deployment,
+    local_release,
     project_map,
     map_agent,
     map_edits,
@@ -39,6 +41,7 @@ from app.services import (
     workbench_agent,
 )
 from app.services.agent_graph import TaskMap
+from app.services.agent_retrieval import RADIUS, Retrieval
 from app.services.directory_picker import pick_directory
 from app.services.editor import editor
 from app.services.github import DesktopError
@@ -427,6 +430,102 @@ def checkout_map(repo_id: int):
     return map_agent.with_features(index, report)
 
 
+class DeploymentScan(BaseModel, extra="forbid"):
+    version: str = Field(pattern=r"^[a-f0-9]{24}$")
+    goal: str = Field(default="", max_length=600)
+
+
+class DeploymentChoice(BaseModel, extra="forbid"):
+    plan_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    target: int = Field(ge=0, le=7)
+    port: str = Field(default="", pattern=r"^(?:[1-9][0-9]{3,4})?$")
+
+
+class DeploymentStart(DeploymentChoice):
+    ticket: str = Field(pattern=r"^[a-f0-9]{40}$")
+    confirmed: Literal[True]
+    values: dict[str, SecretStr] = Field(default_factory=dict, max_length=24)
+
+
+def deployment_state(repo_id):
+    with Session() as db:
+        root = ready_directory(db, repo_id)
+        record = db.get(DesktopSetting, f"deployment:{repo_id}")
+        plan = json.loads(record.value) if record else None
+    return deployment.Workspace(root), plan
+
+
+@router.get("/checkouts/{repo_id}/deployment")
+def current_deployment(repo_id: int):
+    workspace, plan = deployment_state(repo_id)
+    stale = bool(plan and plan["version"] != workspace.version)
+    return {**workspace.view(), "plan": None if stale else plan, "stale": stale}
+
+
+@router.post(
+    "/checkouts/{repo_id}/deployment/analyze", dependencies=[Depends(track_agent)]
+)
+def analyze_deployment(repo_id: int, data: DeploymentScan):
+    with deployment.locks[repo_id % len(deployment.locks)]:
+        workspace, _ = deployment_state(repo_id)
+        workspace.check(data.version)
+        with Session() as db:
+            prefs = project_preferences.read(db, repo_id)
+        connection = model_catalog.read().connection(prefs.profile)
+        plan = deployment.analyze(
+            workspace, connection, prefs.instructions, data.goal.strip()
+        )
+        with Session.begin() as db:
+            lock_checkout(db, repo_id)
+            current = ready_directory(db, repo_id)
+            deployment.Workspace(current).check(data.version)
+            fresh = project_preferences.read(db, repo_id)
+            if fresh != prefs or connection != model_catalog.read().connection(
+                fresh.profile
+            ):
+                raise DesktopError("项目模型或指引已更新，请重新识别。", 409)
+            db.merge(
+                DesktopSetting(
+                    name=f"deployment:{repo_id}",
+                    value=json.dumps(plan, ensure_ascii=False),
+                )
+            )
+        return plan
+
+
+def deployment_choice(repo_id, data):
+    workspace, plan = deployment_state(repo_id)
+    if not plan or plan["id"] != data.plan_id:
+        raise DesktopError(deployment.STALE, 409)
+    return workspace, plan
+
+
+@router.post("/checkouts/{repo_id}/deployment/check")
+def check_deployment(repo_id: int, data: DeploymentChoice):
+    workspace, plan = deployment_choice(repo_id, data)
+    return local_release.review(repo_id, workspace, plan, data.target, data.port)
+
+
+@router.post("/checkouts/{repo_id}/deployment/start")
+def start_deployment(repo_id: int, data: DeploymentStart):
+    with deployment.locks[repo_id % len(deployment.locks)]:
+        workspace, plan = deployment_choice(repo_id, data)
+        values = {k: v.get_secret_value() for k, v in data.values.items()}
+        return local_release.start(
+            repo_id, workspace, plan, data.target, data.ticket, values, data.port
+        )
+
+
+@router.get("/checkouts/{repo_id}/deployment/status")
+def deployment_status(repo_id: int):
+    return local_release.status(repo_id)
+
+
+@router.post("/checkouts/{repo_id}/deployment/{run_id}/stop")
+def stop_deployment(repo_id: int, run_id: str):
+    return local_release.stop(repo_id, run_id)
+
+
 class MapAnalysisRequest(BaseModel):
     area: str = Field(default="", max_length=2048)
     version: str = Field(pattern=r"^[0-9a-f]{24}$")
@@ -628,14 +727,17 @@ def generate_map_analysis(repo_id: int, data: MapAnalysisRequest):
 
 
 @router.get("/checkouts/{repo_id}/map/source")
-def checkout_map_source(repo_id: int, path: str, line: int, version: str):
+def checkout_map_source(
+    repo_id: int, path: str, line: int, version: str, evidence: bool = False
+):
     with Session() as db:
         root = ready_directory(db, repo_id)
-    return project_map.excerpt(root, path, line, version)
+    return project_map.excerpt(
+        root, path, line, version, radius=RADIUS if evidence else 4
+    )
 
 
-@router.post("/checkouts/{repo_id}/agent", dependencies=[Depends(track_agent)])
-def project_request(repo_id: int, data: PageAgentRequest):
+def project_skill(repo_id: int, data: PageAgentRequest):
     skill = page_skills.load(f"/local/{repo_id}/agent")
     if data.page != skill.path:
         raise DesktopError("项目 Agent 与当前页面不匹配。", 409)
@@ -672,6 +774,28 @@ def project_request(repo_id: int, data: PageAgentRequest):
             or data.source_page != f"/local/{repo_id}/map"
         ):
             raise DesktopError("请选择当前仓库脉络图中的功能或节点。", 409)
+    return skill
+
+
+@router.post("/checkouts/{repo_id}/agent/retrieve")
+def retrieve_sources(repo_id: int, data: PageAgentRequest):
+    """Preview the same initial evidence locally, without starting a chat or model."""
+    project_skill(repo_id, data)
+    if data.origin_chat:
+        raise DesktopError("请直接在项目对话中定位源码。", 422)
+    with Session() as db:
+        root = ready_directory(db, repo_id)
+    task_map, graph = task_context(repo_id, root, data)
+    active = graph["node"]["path"] if graph else data.active_file
+    view = task_map.lookup(data.message, active, initial=True)
+    retrieval = Retrieval(root, task_map, project_agent.inventory_paths(root))
+    retrieval.retrieve(data.message, view=view, active_file=active)
+    return retrieval.report()
+
+
+@router.post("/checkouts/{repo_id}/agent", dependencies=[Depends(track_agent)])
+def project_request(repo_id: int, data: PageAgentRequest):
+    skill = project_skill(repo_id, data)
     origin = None
     owner_scope = conversation_scope(None) if data.origin_chat else None
     with Session() as db:

@@ -1,0 +1,19 @@
+{
+  "repo": "unlight/react-typescript-realworld-example-app",
+  "commit": "f9b47563e68cdd9d647ed8fc617f3c7d98858fee",
+  "cases": [
+    ["Where does the global React error boundary catch render errors?","src/app/AppErrorBoundary.tsx","componentDidCatch"],
+    ["How do the home page query parameters determine skip and take?","src/app/home/useHome.ts","const skip ="],
+    ["Which view displays the list of popular tags?","src/app/home/PopularTags.tsx","Popular Tags"],
+    ["Show the request for the article feed with a limit and offset.","src/application/api/article.service.ts","/articles/feed"],
+    ["How is the follow or unfollow button label chosen?","src/components/ToggleFollowButton.tsx","'Unfollow'"],
+    ["Where is the selected article fetched by slug?","src/app/article/Article/Article.tsx","findOne(slug)"],
+    ["How do favorite and unfavorite requests switch?","src/app/article/Article/use-toggle-favorite-article.hook.ts","articleService.unfavorite"],
+    ["Where does publishing a new article redirect to its detail page?","src/app/article/CreateArticle/CreateArticle.tsx","navigate(`/article/"],
+    ["Which component renders the Read more link in the preview?","src/app/article/Article/ArticlePreview.tsx","Read more"],
+    ["Are the page numbers in pagination hardcoded?","src/components/Pagination/Pagination.tsx","<PageItem page={2}"],
+    ["Where is a settings update failure displayed to the user?","src/app/settings/useSettings.ts","Failed to update settings"],
+    ["How are a user's profile and authored articles loaded together?","src/app/profile/useProfile.ts","await Promise.all("]
+  ],
+  "absent": ["地外卫星轨道校准", "quasarSpectrometerTelemetry"]
+}

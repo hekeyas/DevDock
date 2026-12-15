@@ -1,11 +1,12 @@
 """Request-local events from the host and its tools; no model tokens or source text."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from secrets import token_hex
 from threading import Event, Lock
 from time import time
 
+from app.services import agent_trace
 from app.services.errors import DesktopError
 
 _current = ContextVar("agent_run", default=None)
@@ -29,6 +30,9 @@ def status(key):
             return None
         result = {**row, "events": list(row["events"])}
         result.pop("_decision", None)
+        trace = result.pop("_trace", None)
+        if trace:
+            result["trace"] = trace.snapshot()
         return result
 
 
@@ -56,7 +60,9 @@ def approval(command, directory, timeout):
         }
     note("等待确认在临时副本中执行命令")
     try:
-        ready.wait(timeout)
+        trace = agent_trace.current()
+        with trace.waiting() if trace else nullcontext():
+            ready.wait(timeout)
     finally:
         with _lock:
             _waiting.pop(token, None)
@@ -87,6 +93,13 @@ def track(key):
         yield
         return
     now = time()
+    with agent_trace.capture() as trace:
+        with _track(key, now, trace):
+            yield
+
+
+@contextmanager
+def _track(key, now, trace):
     with _lock:
         for old in [
             k
@@ -96,7 +109,7 @@ def track(key):
             del _runs[old]
         if key in _runs:
             raise DesktopError("运行编号重复。", 409)
-        row = {"state": "running", "started": now, "events": []}
+        row = {"state": "running", "started": now, "events": [], "_trace": trace}
         _runs[key] = row
     token = _current.set(row)
     state = "failed"

@@ -1,0 +1,31 @@
+{
+  "repo": "hekeyas/DevDock",
+  "commit": "00b1048b73a6fa9eebce57332621f5482eb364de",
+  "cases": [
+    ["打开一个已存在的 Git 工作目录时在哪验证仓库？","backend/app/services/local_git.py","def import_directory"],
+    ["怎么根据 Maven 的 groupId 和 artifactId 找跨仓库依赖？","backend/app/services/repository_links.py","def maven("],
+    ["Where are Python function definitions and calls collected using ast?","backend/app/services/project_map.py","ast.FunctionDef"],
+    ["图谱的关联不能指向同一个功能，这个校验在哪里？","backend/app/services/map_edits.py","关联的来源和目标"],
+    ["设置的项目记忆如何按相关性筛选？","backend/app/services/project_preferences.py","def relevant("],
+    ["对话变长后是在哪里压缩成摘要的？","backend/app/services/chat_context.py","压缩本次对话"],
+    ["项目 Agent 生成补丁后，如果目标文件已变化会怎样？","backend/app/services/project_agent.py","已变化，请基于最新"],
+    ["在哪把命令复制到离线临时副本并隔离执行？","backend/app/services/agent_sandbox.py","def run("],
+    ["Find the timeout handling for command approval and the waiting Event.","backend/app/services/agent_progress.py","ready.wait("],
+    ["How do we discover test scripts from package.json?","backend/app/services/project_checks.py","package.json"],
+    ["提交后推送如果远端拒绝更新在哪里提示？","backend/app/services/project_delivery.py","远端拒绝更新"],
+    ["Where do we set the recursion limit for the DeerFlow graph?","backend/app/services/deerflow_worker.py","recursion_limit"],
+    ["Codex CLI 是在哪指定 output schema 的？","backend/app/services/agent_model.py","--output-schema"],
+    ["列出用户保存的图谱和当前草稿的加载优先级","backend/app/api/desktop.py","def read_map_report("],
+    ["搜索项目或页面的快捷键在哪里处理？","frontend/src/components/QuickJump.tsx","keydown"],
+    ["拖动 Agent 浮窗调整大小时，如何恢复默认尺寸？","frontend/src/components/AgentPanel.tsx","Home 恢复默认"],
+    ["在哪里画提交历史不同分支之间的连线？","frontend/src/features/CommitGraph.tsx","function graph("],
+    ["图谱怎么切换按主题和全部操作？","frontend/src/features/FeatureMap.tsx","按主题"],
+    ["点击项目 Agent 的测试与提交后，怎样发送指令？","frontend/src/features/AgentConsole.tsx","/测试与提交"],
+    ["命令确认界面上允许本轮和跳过的按钮在哪定义？","frontend/src/features/AgentTask.tsx","跳过本轮命令"],
+    ["Which function builds offline HTML navigation using CSS fragments?","frontend/src/features/readmeNavigation.ts","function interactivePage("],
+    ["README 的 SVG 卡片左右连线是哪里生成的？","frontend/src/features/readmeMap.ts","function branches("],
+    ["用户编辑后如何弹出代码补丁对比预览？","frontend/src/features/AgentPreview.tsx","补丁对比"],
+    ["官网退货明细重发后如何去重算出入库数量？","site/public/site.js","function replay("]
+  ],
+  "absent": ["地外卫星轨道校准", "quasarSpectrometerTelemetry"]
+}

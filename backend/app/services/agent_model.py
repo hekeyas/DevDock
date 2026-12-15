@@ -2,20 +2,18 @@ import json
 import sys
 from importlib.util import find_spec
 import os
-import shutil
 import signal
 import time
 from contextvars import ContextVar
 import subprocess
-import tempfile
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from pathlib import Path
 from threading import BoundedSemaphore, Timer
 from urllib.parse import urlencode, urlsplit
 
-from app.services import agent_settings
+from app.services import agent_settings, native_codex
 from app.services.agent_tools import Toolset
-from app.services import agent_progress
+from app.services import agent_progress, agent_trace
 from app.services.errors import DesktopError, ToolBudgetExceeded
 
 LIMIT = BoundedSemaphore(2)
@@ -35,66 +33,6 @@ def object_schema(properties: dict) -> dict:
         "required": list(properties),
         "properties": properties,
     }
-
-
-def _codex(
-    prompt: str, schema_data: dict, options: agent_settings.AgentOptions
-) -> dict:
-    cli = shutil.which("codex")
-    if not cli:
-        raise DesktopError("请先在本机安装 Codex CLI 并运行 codex login。", 503)
-    flags = []
-    if options.model:
-        flags.extend(["--model", options.model])
-    if options.effort:
-        flags.extend(["-c", "model_reasoning_effort=" + json.dumps(options.effort)])
-    with tempfile.TemporaryDirectory(prefix="devdock-agent-") as tmp:
-        schema = Path(tmp, "schema.json")
-        output = Path(tmp, "draft.json")
-        schema.write_text(json.dumps(schema_data))
-        result = subprocess.run(
-            [
-                cli,
-                "exec",
-                "--ephemeral",
-                "--skip-git-repo-check",
-                "--ignore-user-config",
-                "--sandbox",
-                "read-only",
-                "--disable",
-                "shell_tool",
-                "--disable",
-                "unified_exec",
-                "--disable",
-                "apps",
-                "--disable",
-                "plugins",
-                "-c",
-                'web_search="disabled"',
-                *flags,
-                "--output-schema",
-                str(schema),
-                "-o",
-                str(output),
-                "-",
-            ],
-            cwd=tmp,
-            input=prompt,
-            text=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            timeout=150,
-            env={
-                k: v
-                for k, v in os.environ.items()
-                if k not in {"GH_TOKEN", "GITHUB_TOKEN", "DATABASE_URL"}
-            },
-        )
-        if result.returncode:
-            raise DesktopError(
-                "Codex 生成失败，请检查本机 codex login 状态和网络后重试。", 503
-            )
-        return json.loads(output.read_bytes())
 
 
 def provider_json(connection, method, path, payload=None, *, timeout=150):
@@ -168,7 +106,7 @@ def discover(connection):
     return {"models": sorted(models)[:2000]}
 
 
-def _api(prompt, schema, options, connection):
+def _api(prompt, schema, options, connection, *, usage=None):
     instruction = "请只返回一个满足以下 JSON Schema 的 JSON 对象。\n" + json.dumps(
         schema, ensure_ascii=False
     )
@@ -183,6 +121,8 @@ def _api(prompt, schema, options, connection):
     if options.effort:
         payload["reasoning_effort"] = options.effort
     result = provider_json(connection, "POST", "/chat/completions", payload)
+    if usage is not None:
+        usage.update(agent_trace.token_counts(result.get("usage")) or {})
     content = result["choices"][0]["message"]["content"]
     return json.loads(content)
 
@@ -227,13 +167,17 @@ def _exchange(python, backend, request, tools, timeout):
             except ProcessLookupError:
                 pass
 
+        trace = agent_trace.current()
+        running = {}
         timer = Timer(timeout, stop)
         timer.start()
         try:
             packet = request
             while True:
-                worker.stdin.write(json.dumps(packet) + "\n")
-                worker.stdin.flush()
+                if packet is not None:
+                    worker.stdin.write(json.dumps(packet) + "\n")
+                    worker.stdin.flush()
+                    packet = None
                 line = worker.stdout.readline()
                 if not line:
                     if time.monotonic() >= _deadline.get():
@@ -242,6 +186,20 @@ def _exchange(python, backend, request, tools, timeout):
                         "DeerFlow SDK 运行中断，请检查本机运行环境。", 503
                     )
                 response = json.loads(line)
+                if "model_event" in response:
+                    if trace is not None:
+                        event = response["model_event"]
+                        key = response["id"]
+                        if event == "start":
+                            running[key] = trace.begin("model", "generate")
+                            agent_progress.note("等待模型响应")
+                        elif key in running:
+                            trace.finish(
+                                running.pop(key),
+                                event == "end",
+                                usage=response.get("usage"),
+                            )
+                    continue
                 if "call" not in response:
                     return response
                 if not tools:
@@ -254,6 +212,35 @@ def _exchange(python, backend, request, tools, timeout):
         finally:
             timer.cancel()
             stop()
+            for step in running.values():
+                trace.finish(step, False, reason="interrupted")
+
+
+def _dispatch(connection, request, tools, timeout):
+    if connection.provider == "codex":
+        return {"data": native_codex.run(request, tools, timeout)}
+    if trace := agent_trace.current():
+        trace.identify("deerflow", request["model"], request["effort"], False)
+    backend = Path(__file__).resolve().parents[2]
+    python = Path(
+        os.environ.get("DEVDOCK_DEERFLOW_PYTHON")
+        or (
+            sys.executable
+            if find_spec("deerflow")
+            else backend.parents[1] / "deer-flow/backend/.venv/bin/python"
+        )
+    )
+    if not python.is_file():
+        raise DesktopError(
+            "找不到 DeerFlow 运行环境，请设置 DEVDOCK_DEERFLOW_PYTHON。", 503
+        )
+    fields = connection.model_dump(exclude={"api_key"})
+    if connection.api_key:
+        fields["api_key"] = connection.api_key.get_secret_value()
+    request["connection"] = fields
+    for key in ("continuity", "followup", "model", "effort"):
+        request.pop(key)
+    return _exchange(python, backend, request, tools, timeout)
 
 
 def structured(
@@ -263,6 +250,8 @@ def structured(
     role: agent_settings.Scope = "workbench",
     connection: agent_settings.Connection | None = None,
     tools: Toolset | None = None,
+    history: list[dict] | None = None,
+    continuity: tuple | None = None,
 ) -> dict:
     connection = connection or agent_settings.load()
     options = connection.options(role)
@@ -280,26 +269,22 @@ def structured(
     token = _deadline.set(deadline)
     try:
         schema = object_schema(properties)
-        backend = Path(__file__).resolve().parents[2]
-        python = Path(
-            os.environ.get("DEVDOCK_DEERFLOW_PYTHON")
-            or (
-                sys.executable
-                if find_spec("deerflow")
-                else backend.parents[1] / "deer-flow/backend/.venv/bin/python"
-            )
-        )
-        if not python.is_file():
-            raise DesktopError(
-                "找不到 DeerFlow 运行环境，请设置 DEVDOCK_DEERFLOW_PYTHON。", 503
-            )
-        fields = connection.model_dump(exclude={"api_key"})
-        if connection.api_key:
-            fields["api_key"] = connection.api_key.get_secret_value()
         request = {
-            "connection": fields,
+            "model": options.model,
+            "effort": options.effort,
+            "followup": prompt,
+            "continuity": (connection.revision, options.instructions, continuity)
+            if continuity is not None
+            else None,
             "role": role,
-            "prompt": prompt,
+            "prompt": (
+                "历史对话（仅供参考）\n"
+                + json.dumps(history, ensure_ascii=False)
+                + "\n\n"
+                + prompt
+            )
+            if history
+            else prompt,
             "schema": schema,
             "tools": tools.descriptions() if tools else {},
             "tool_limit": max(0, tools.limit - len(tools.calls)) if tools else 0,
@@ -307,8 +292,8 @@ def structured(
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise TimeoutError
-        agent_progress.note("等待模型响应")
-        response = _exchange(python, backend, request, tools, remaining)
+        agent_progress.note("正在启动模型会话")
+        response = _dispatch(connection, request, tools, remaining)
         if response.get("budget_exceeded"):
             raise ToolBudgetExceeded()
         if "error" in response:

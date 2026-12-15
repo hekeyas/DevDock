@@ -213,13 +213,33 @@
 
 ## 项目 Agent
 
+### 先找代码，再问个明白
+
+在项目对话框输入「退货入库时，怎么避免重复入账？」，点 **定位源码**。DevDock 会在本地列出相关文件、行号和匹配原因。点开候选就能看上下文。这个操作不调用模型，也不创建会话。
+
+![示例仓库中的本地源码定位与原文预览](docs/images/source-search.png)
+
+这个例子里，第 6 行只判断了订单号。同一订单分两次退货，第二次也会被拦下。补上这个线索再发送，让 Agent 继续查。回答里可以分别查看模型引用的位置和其余检索候选。
+
+想知道检索有多准？[查看四个仓库的对照结果和复现方法](docs/retrieval.md)。
+
 ### 把验收条件也交代清楚
 
 在功能说明旁点击「交给项目 Agent」，或直接在项目对话中描述目标。比如，接着上面的退货案例，可以这样问。
 
 > 追踪退货通知到库存入账的流程。重复投递同一条明细只能入账一次，同一订单的两条不同明细都要入账。先补回归测试，再修复并复测。列出你改了哪里，还有哪些情况没验证。
 
+Codex 在一次原生会话内连续调用 DevDock 工具。同一个聊天里追问，能接着上轮继续。切换到其他模型时，任务交给 DeerFlow 执行。两条路径共用相同的工具权限、命令确认和补丁审阅。
+
 项目 Agent 会参考你保存的图谱，按需查询上下游、搜索引用、读源码、制定计划并修改草稿。没有功能图谱时，它可以从本地线索和文件入手。图谱过期时，旧行号会被舍弃。
+
+### 一次修复，时间花在哪儿了？
+
+展开项目对话中的「执行轨迹」，可以按模型请求、工具调用和异常筛选。下图来自一次真实 Codex CLI 测试。测试仓库把整张订单当成唯一键，导致第二条退货明细被漏掉。Agent 先复现断言失败，改完后用同一条命令跑通测试。
+
+![项目 Agent 的执行轨迹，列出模型请求用量、工具执行和等待确认耗时](docs/images/agent-trace.png)
+
+上图记录的是早期浏览器实测。新版另外跑了四道端到端任务，涵盖只读定位、跨文件修改、失败重试和拒绝授权，每题分别开启和关闭源码检索。固定模型和推理强度后，两版均通过 **8/8**。累计耗时从 **458.1 秒降至 159.7 秒**，输入与输出 Token 从 **506,392 降至 206,586**。这是单次小样本对照。查看[评测条件与运行方法](docs/agent-evaluation.md)，或[下载交互报告](docs/examples/agent-runtime-comparison.html)核对两版的每一步。
 
 ### 一次没过，再看一眼
 
@@ -247,6 +267,12 @@
 </details>
 
 **两种执行环境要分清。** Agent 每次试跑都使用新的离线副本，命令生成的文件随副本清理。「测试与提交」里的检查直接在真实工作区运行，仓库脚本可能修改文件或访问网络。只在可信项目中运行。详见[命令授权和执行限制](docs/workbench.md#让项目-agent-执行任务)。
+
+## AI 部署
+
+装好工作台后，打开想部署的本地仓库，点 **AI 部署 → 开始识别**，或在项目 Agent 输入 `/部署`。DevDock 读取项目文档、构建脚本和源码，分开列出可以独立启动的应用、所需配置、安装命令及其依据。
+
+单进程 HTTP 应用可在核对命令后从本机临时副本安装、构建、启动和验收。你可以调整端口、查看日志、打开应用并停止清理。请只运行可信项目，命令拥有当前用户权限。多服务系统和远程服务器提供手动部署清单。详见[安装部署流程、运行边界与验证记录](docs/ai-deployment.md)。
 
 ## 启动
 
@@ -284,7 +310,9 @@ make dev
 
 ### 启用功能图谱和 Agent
 
-生成 AI 图谱和自然语言对话使用 DeerFlow Harness。首次配置时，从 DevDock 根目录执行以下命令，运行环境会放在相邻的 `deer-flow` 目录。
+**本机 Codex** 直接使用已登录的 Codex CLI。先运行 `codex login`，确认 `codex app-server --help` 可用。工作台对话、项目任务和图谱生成都可单独使用 Codex。已验证版本为 `0.178.0-alpha.5`，动态工具接口仍在演进。
+
+**其他模型** 通过 DeerFlow Harness 执行。需要这些模型时，从 DevDock 根目录运行以下命令，准备相邻的 `deer-flow` 目录。
 
 ```sh
 git clone https://github.com/bytedance/deer-flow.git ../deer-flow
@@ -320,14 +348,20 @@ GitHub 会[过滤 README 中的脚本](https://github.com/github/markup)，页�
 | --- | --- |
 | 工作台怎么协作 | [工作台指南](docs/workbench.md) · [项目架构与源码入口](DevDock项目总结.md) |
 | 图谱如何生成、保存、导出 | [生成与校验](backend/app/services/map_agent.py) · [手动编辑](backend/app/services/map_edits.py) · [功能视图](frontend/src/features/FeatureMap.tsx) · [README 导出](frontend/src/features/MapReadme.tsx) |
-| Agent 如何选上下文、执行和验证 | [图谱检索](backend/app/services/agent_graph.py) · [任务工具](backend/app/services/agent_task.py) · [隔离执行](backend/app/services/agent_sandbox.py) · [补丁审阅](backend/app/services/project_agent.py) |
+| Agent 如何选上下文、执行和验证 | [图谱检索](backend/app/services/agent_graph.py) · [源码检索](backend/app/services/agent_retrieval.py) · [任务工具](backend/app/services/agent_task.py) · [隔离执行](backend/app/services/agent_sandbox.py) · [补丁审阅](backend/app/services/project_agent.py) |
 | 怎样单独部署介绍页 | [官网本地预览、部署和 HTTPS 配置](site/README.md) |
 
 前端使用 Next.js、TypeScript、Primer 和 TanStack Query，后端使用 FastAPI、SQLAlchemy 和 PostgreSQL。工作台默认只监听本机。公网官网仅展示样例，与本地仓库、编辑器和模型配置分开部署。
 
 ## 检查
 
+完整后端测试包含一次离线 DeerFlow SDK 集成测试。请先按[模型设置](#设置)准备 DeerFlow 环境。
+
 ```sh
+# 在固定版本上运行 DevDock 自测，不调用模型
+make eval
+# 任务回放会在临时仓库内运行测试，不调用模型
+make eval-agent
 (cd backend && .venv/bin/python -m unittest discover -s tests)
 (cd frontend && pnpm test:readme && pnpm typecheck && pnpm build)
 # 可选：重新生成本页图谱、SVG 和独立 HTML，本例使用 Node.js 22.14

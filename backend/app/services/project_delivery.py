@@ -18,6 +18,8 @@ SHORTCUTS = {
     "/push": "push",
     "/deliver": "review",
     "/测试与提交": "review",
+    "/部署": "deploy",
+    "/deploy": "deploy",
 }
 
 
@@ -26,7 +28,9 @@ def shortcut(message: str) -> dict | None:
     if not action:
         return None
     return {
-        "reply": "请在下方核对当前工作区，再选择要执行的操作。",
+        "reply": "请打开 AI 部署识别项目，核对安装方式后再启动。"
+        if action == "deploy"
+        else "请在下方核对当前工作区，再选择要执行的操作。",
         "workflow": action,
         "files": [],
         "changed": [],

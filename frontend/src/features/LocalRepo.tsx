@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoadingState } from "@/components/LoadingState";
@@ -10,6 +11,7 @@ import {
   CodeIcon,
   CopyIcon,
   WorkflowIcon,
+  RocketIcon,
   FileDirectoryOpenFillIcon,
   FileDiffIcon,
   HubotIcon,
@@ -33,6 +35,7 @@ import { LinkPending } from "@/components/LinkPending";
 import { useWorkbench } from "@/components/WorkbenchContext";
 import s from "./Dock.module.css";
 
+import { Deployment } from "./Deployment";
 import { BranchSwitcher } from "./BranchSwitcher";
 import { CommitGraph } from "./CommitGraph";
 import { WorktreeChanges } from "./WorktreeChanges";
@@ -61,11 +64,19 @@ export function LocalRepo({ id }: { id: number }) {
   });
   const row = detail.data?.checkout;
   const state = detail.data?.state;
-  const [tab, setTab] = useState<"changes" | "history">("changes");
+  const view = useSearchParams().get("view");
+  const tab = view === "history" || view === "deploy" ? view : "changes";
+  function setTab(next: "changes" | "history" | "deploy") {
+    const url = new URL(window.location.href);
+    if (next === "changes") url.searchParams.delete("view");
+    else url.searchParams.set("view", next);
+    window.history.replaceState(null, "", url);
+  }
   useEffect(() => {
     const select = (event: Event) => {
       const view = (event as CustomEvent).detail;
-      if (view === "history" || view === "changes") setTab(view);
+      if (view === "history" || view === "changes" || view === "deploy")
+        setTab(view);
     };
     window.addEventListener("devdock-git-view", select);
     return () => window.removeEventListener("devdock-git-view", select);
@@ -337,8 +348,17 @@ export function LocalRepo({ id }: { id: number }) {
               <HistoryIcon size={16} />
               提交历史
             </button>
+            <button
+              className={tab === "deploy" ? s.selected : undefined}
+              aria-pressed={tab === "deploy"}
+              onClick={() => setTab("deploy")}
+            >
+              <RocketIcon size={16} /> AI 部署
+            </button>
           </div>
-          {tab === "changes" ? (
+          {tab === "deploy" ? (
+            <Deployment key={id} id={id} head={state.head_sha} />
+          ) : tab === "changes" ? (
             <>
               {changes.error && (
                 <Problem

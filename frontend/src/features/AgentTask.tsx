@@ -91,7 +91,9 @@ export function Plan({ steps }: { steps: string[] }) {
   return (
     <ol className={s.steps}>
       {steps.map((step, index) => (
-        <li key={index}>{step}</li>
+        <li key={index}>
+          {step.replace(/^\s*\d+(?:\.(?!\d)|[)）、．])\s*/, "")}
+        </li>
       ))}
     </ol>
   );

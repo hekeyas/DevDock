@@ -1,0 +1,381 @@
+.deploy {
+  scroll-margin-block: 16px;
+  container-type: inline-size;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.deploy * {
+  min-width: 0;
+}
+.start,
+.runtime,
+.route {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(15px, 2.6cqw, 26px);
+}
+.deploy h2,
+.deploy h3,
+.deploy h4,
+.deploy p,
+.deploy ol,
+.deploy ul {
+  margin: 0;
+}
+.deploy h2 {
+  font-size: 18px;
+  line-height: 1.45;
+}
+.deploy h3 {
+  font-size: 16px;
+}
+.deploy h4 {
+  font-size: 14px;
+  margin: 20px 0 7px;
+}
+.deploy p,
+.deploy small {
+  color: var(--muted);
+}
+.deploy p {
+  font-size: 13px;
+  line-height: 1.75;
+}
+.deploy small,
+.deploy a:not([class]) {
+  font-size: 12px;
+}
+.deploy svg {
+  flex-shrink: 0;
+}
+.row,
+.inline,
+.pills,
+.pills span,
+.flow,
+.request,
+.stages,
+.trust,
+.command,
+.checks li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.row,
+.flow {
+  justify-content: space-between;
+}
+.inline {
+  gap: 10px;
+}
+.rocket {
+  display: grid;
+  place-items: center;
+  height: 42px;
+  width: 42px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--link);
+}
+.pills {
+  margin: 15px 0;
+  gap: 7px;
+}
+.pills span,
+.stages li {
+  font-size: 12px;
+  background: var(--bg-soft);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 4px 8px;
+  gap: 5px;
+}
+.request {
+  margin: 18px 0 0;
+}
+.request input,
+.port,
+.variables input {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  color: var(--ink);
+}
+.request input {
+  flex: 1 1 240px;
+  min-height: 39px;
+}
+.request button {
+  min-height: 39px;
+}
+.port {
+  width: 82px;
+}
+.start details,
+.deploy .summary {
+  margin-top: 14px;
+}
+.summary {
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+.flow {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.body {
+  display: grid;
+  grid-template-columns: minmax(172px, 25%) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.options {
+  display: grid;
+  gap: 8px;
+}
+.options button {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  border-radius: 11px;
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 13px;
+  color: var(--ink);
+  cursor: pointer;
+  line-height: 1.6;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.options button:hover {
+  border-color: var(--link);
+}
+.options button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--link);
+  color: var(--link);
+}
+.options button[aria-pressed="true"] small {
+  color: inherit;
+}
+.route > .row + p {
+  margin-top: 8px;
+}
+.deploy a:not([class]) {
+  color: var(--link);
+  text-decoration: none;
+}
+.deploy a:not([class]):hover {
+  text-decoration: underline;
+}
+.steps,
+.checks,
+.stages {
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  align-items: start;
+}
+.num {
+  font-size: 12px;
+  font-weight: 650;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--link);
+}
+.command {
+  margin: 7px 0 3px;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px 6px 5px 12px;
+  flex-wrap: nowrap;
+}
+.command code {
+  flex: 1;
+  white-space: pre-wrap;
+  color: var(--ink);
+  font:
+    12.5px/1.6 ui-monospace,
+    monospace;
+}
+.copy {
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--muted);
+  min-width: 27px;
+  height: 27px;
+}
+.copy:hover {
+  background: #fff;
+  color: var(--link);
+}
+.proof {
+  margin: 14px 0;
+}
+.deploy summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.proof > div {
+  margin: 5px 0;
+  padding: 5px 10px;
+  border-left: 2px solid var(--line);
+}
+.proof code {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+.confirm {
+  scroll-margin-block: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 17px;
+  margin-top: 15px;
+}
+.confirm label {
+  font-size: 13px;
+}
+.checks li,
+.trust {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  font-size: 13px;
+  color: var(--muted);
+}
+.checks svg {
+  margin-top: 3px;
+}
+.checks li {
+  margin-top: 6px;
+}
+.deploy .checks {
+  margin: 14px 0;
+}
+.good {
+  color: #167a65;
+}
+.warnIcon {
+  color: #b14d26;
+}
+.deploy .hint,
+.deploy .warn,
+.trust,
+.variables {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  background: var(--bg-soft);
+}
+.deploy .warn,
+.warn p,
+.trust {
+  background: #fffaee;
+  color: #845105;
+}
+.trust input,
+.steps input {
+  accent-color: var(--link);
+  flex-shrink: 0;
+  margin: 4px 0;
+}
+.variables label {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+.deploy .stages {
+  margin: 14px 0;
+  gap: 6px;
+}
+.stages li[data-state="done"] {
+  color: #12654f;
+  background: #eefaf5;
+  border-color: #c3e8d8;
+}
+.stages li[data-state="active"] {
+  color: var(--link);
+  background: var(--accent-soft);
+}
+.logs {
+  max-height: 260px;
+  overflow: auto;
+  background: #1c2239;
+  color: #f0f2fc;
+  padding: 12px 16px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+.runtime summary {
+  margin-top: 10px;
+}
+@container (max-width:730px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .options {
+    grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  }
+  .rocket {
+    display: none;
+  }
+  .request button {
+    justify-content: center;
+    flex-grow: 1;
+  }
+  .flow {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+}
+@container (max-width:410px) {
+  .steps li {
+    grid-template-columns: 20px 1fr;
+    gap: 6px;
+  }
+  .num {
+    width: 20px;
+    height: 20px;
+  }
+  .flow {
+    font-size: 11px;
+  }
+  .options button {
+    padding: 10px;
+  }
+}
