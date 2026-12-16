@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -20,6 +21,32 @@ FRONTEND = ROOT / "frontend"
 BACKEND = ROOT / "backend"
 PYTHON = BACKEND / ".venv/Scripts/python.exe"
 PORT = 5442
+
+
+def create_state():
+    try:
+        STATE.mkdir(mode=0o700)
+    except FileExistsError:
+        if not STATE.is_dir():
+            raise
+        return
+
+    # An elevated shell may create files owned by Administrators. PostgreSQL
+    # drops that group, so give the creating user access by SID on this new
+    # directory only, before creating the password or starting initdb.
+    system = Path(os.environ["SystemRoot"]) / "System32"
+    user = subprocess.check_output(
+        [system / "whoami.exe", "/user", "/fo", "csv", "/nh"]
+    )
+    match = re.search(rb'"(S-1-(?:[0-9]+-)+[0-9]+)"\s*$', user)
+    if not match:
+        raise SystemExit("无法识别当前 Windows 用户，请检查 whoami /user。")
+    sid = match[1].decode("ascii")
+    subprocess.run(
+        [system / "icacls.exe", STATE, "/grant", f"*{sid}:(OI)(CI)M", "/q"],
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
 
 
 @contextmanager
@@ -281,7 +308,10 @@ def run(action, verify):
     elif action == "verify":
         verify()
     else:
-        STATE.mkdir(mode=0o700, exist_ok=True)
+        if action == "stop" and not STATE.exists():
+            print("本目录没有正在运行的工作台。")
+            return
+        create_state()
         with lock("windows.setup.lock") as acquired:
             if not acquired:
                 raise SystemExit("安装或停止操作仍在进行中，请稍候。")

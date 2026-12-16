@@ -25,6 +25,26 @@ class WindowsSetupTests(unittest.TestCase):
             stack.enter_context(patch.object(windows, name, value))
         stack.enter_context(patch.dict(os.environ, {"DATABASE_URL": ""}))
 
+    @patch(
+        "scripts.windows.subprocess.check_output",
+        return_value=b'"pc\\user","S-1-5-21-1-2-3-1001"\r\n',
+    )
+    @patch("scripts.windows.subprocess.run")
+    def test_grant_creator_access_only_on_new_state(self, execute, identity):
+        state = self.root / "new state"
+        with (
+            patch.object(windows, "STATE", state),
+            patch.dict(os.environ, {"SystemRoot": str(self.root)}),
+        ):
+            windows.create_state()
+            windows.create_state()
+        identity.assert_called_once()
+        execute.assert_called_once()
+        self.assertEqual(
+            execute.call_args.args[0][1:],
+            [state, "/grant", "*S-1-5-21-1-2-3-1001:(OI)(CI)M", "/q"],
+        )
+
     def test_doctor_does_not_migrate_external_db(self):
         os.environ["DATABASE_URL"] = "existing-db"
         with patch.object(windows.subprocess, "run") as run:
