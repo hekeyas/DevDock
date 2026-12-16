@@ -1,0 +1,38 @@
+name: Windows workbench
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/windows.yml"
+      - "scripts/**"
+      - "backend/**"
+      - "frontend/**"
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python -m pip install uv
+      - run: npm install --global pnpm@10.26.2
+      - run: python -m unittest scripts.test_setup scripts.test_windows
+      - run: python scripts/windows_smoke.py
+      - working-directory: backend
+        run: ./.venv/Scripts/python.exe -m unittest discover -s tests -p test_windows.py
+      - working-directory: frontend
+        run: pnpm typecheck
