@@ -32,7 +32,20 @@ jobs:
       - run: npm install --global pnpm@10.26.2
       - run: python -m unittest scripts.test_setup scripts.test_windows
       - run: python scripts/windows_smoke.py
+        id: smoke
+      - name: Show startup diagnostics for the disposable checkout
+        if: failure() && steps.smoke.outcome == 'failure'
+        shell: pwsh
+        run: |
+          foreach ($name in 'setup', 'postgres-win', 'api', 'checkouts', 'web') {
+            $path = ".local/$name.log"
+            if (Test-Path -LiteralPath $path) {
+              Write-Host "---- $name ----"
+              Get-Content -LiteralPath $path -Tail 45
+            }
+          }
       - working-directory: backend
+        if: "!cancelled() && hashFiles('backend/.venv/Scripts/python.exe') != ''"
         run: ./.venv/Scripts/python.exe -m unittest discover -s tests -p test_windows.py
       - working-directory: frontend
         run: pnpm typecheck
