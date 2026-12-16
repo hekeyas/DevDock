@@ -701,6 +701,7 @@ button.node:hover {
 }
 #features h2 span {
   color: var(--accent);
+  white-space: nowrap;
 }
 #features .scenario {
   text-wrap: balance;
@@ -878,20 +879,78 @@ details p a,
 .chain code {
   color: var(--accent);
 }
-.receipts p {
+.flow b {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+}
+.flow b::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px #eeebff;
+}
+.flow p + p b::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  bottom: calc(50% + 8px);
+  height: calc(100% + 5px);
+  width: 2px;
+  background: #dcd6ff;
+}
+.flow p:nth-child(2) {
+  color: var(--accent);
+  background: #f6f5ff;
+}
+.requests p {
   display: grid;
-  grid-template-columns: 0.9fr 1.2fr 1.3fr 0.4fr;
+  grid-template-columns: 1fr 1.4fr auto;
   gap: 5px;
 }
-.receipts strong {
-  text-align: right;
-}
-.receipts mark {
+.requests mark {
   width: fit-content;
 }
-.receipts .skipped {
+.branch-files {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font: 13px/1.9 var(--mono);
+  margin-block: 12px;
+}
+.branch-files > div + div {
+  border-left: 1px solid var(--line);
+}
+.branch-files b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--accent);
+  padding: 4px 12px;
+}
+.branch-files ul {
+  list-style: none;
+  margin: 5px 0;
+  min-height: 5.7em;
+  padding: 0;
+}
+.branch-files li {
+  padding-inline: 12px;
+}
+.branch-files .added {
+  background: #e4f6eb;
+  color: #10613f;
+  font-weight: 600;
+}
+.branch-files .added::before {
+  content: "+ ";
+}
+#cache-key {
   color: var(--muted);
-  background: #f4f5fa;
+  font-size: 12px;
 }
 .rules {
   display: flex;
@@ -917,6 +976,7 @@ details p a,
 .diff {
   padding: 10px 0;
   overflow: auto;
+  line-height: 1.45;
 }
 .diff > * {
   display: block;
@@ -930,9 +990,6 @@ details p a,
 .diff ins {
   background: #e4f6eb;
   color: #10613f;
-}
-.diff {
-  line-height: 1.7;
 }
 .line + .meta {
   margin-top: 10px;
@@ -1428,6 +1485,11 @@ textarea {
   .chain code {
     font-size: 11px;
   }
+  .branch-files,
+  #file-status,
+  #cache-key {
+    font-size: 11px;
+  }
   #install-prompt {
     font-size: 14px;
     padding: 15px 18px 18px;
@@ -1448,6 +1510,12 @@ textarea {
   }
   footer a:last-child {
     display: none;
+  }
+}
+@media (max-width: 430px) {
+  .install-mode button {
+    padding-inline: clamp(7px, 3vw, 13px);
+    font-size: 13px;
   }
 }
 @media (max-width: 375px) {
@@ -1530,7 +1598,7 @@ textarea {
 html.motion:not(:has(#graph:target)) {
   scroll-behavior: smooth;
 }
-.motion .screen:not([hidden]) > * {
+.motion .screen:not([hidden]) > :not(.rules) {
   animation: enter 0.42s cubic-bezier(0.2, 0.75, 0.35, 1) backwards;
 }
 .screen > :nth-child(2) {

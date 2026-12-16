@@ -2,11 +2,45 @@
 
 import os
 import stat
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from app.services.errors import DesktopError
 
 MAX_FILE = 48 * 1024
+
+
+def windows_relative(path: str) -> bool:
+    """Reject rooted paths, device names, alternate streams and Win32 aliases."""
+    name = PureWindowsPath(path)
+    return (
+        bool(name.parts)
+        and not name.anchor
+        and not any(c in path for c in ':*?"<>|')
+        and not any(
+            part.endswith((" ", ".")) or PureWindowsPath(part).is_reserved()
+            for part in name.parts
+        )
+    )
+
+
+def open_source(path: Path) -> int:
+    """Open without following a replaced symlink, preserving the original bytes."""
+    if os.name != "nt":
+        return os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    before = path.lstat()
+    if (
+        not stat.S_ISREG(before.st_mode)
+        or before.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise OSError("Expected a regular file")
+    fd = os.open(path, os.O_RDONLY | os.O_BINARY)
+    try:
+        if not os.path.samestat(before, os.fstat(fd)):
+            raise OSError("File changed while opening")
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
 
 
 def allowed(path: str) -> bool:
@@ -15,6 +49,7 @@ def allowed(path: str) -> bool:
         bool(p.parts)
         and not p.is_absolute()
         and p.as_posix() == path
+        and (os.name != "nt" or windows_relative(path))
         and not any(
             part in ("..", ".git", ".ssh")
             or part == ".env"
@@ -36,7 +71,7 @@ def snapshot(root: Path, path: str, *, limit: int = MAX_FILE) -> tuple[str | Non
     if not regular_path:
         raise DesktopError("修改路径必须是仓库内的普通文件。", 422)
     try:
-        fd = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        fd = open_source(target)
     except FileNotFoundError:
         return None, 0o100644
     except OSError:

@@ -6,7 +6,7 @@ const nodes = {
     "Workflow",
     "violet",
     "有图有据，心里有数",
-    "AI 读源码，画初稿。漏了条线？补一笔再保存。",
+    "AI 根据源码生成图谱，你可以补充遗漏的关联并保存。",
   ],
   local: [
     "本地仓库",
@@ -55,7 +55,7 @@ const nodes = {
     "Code",
     "green",
     "写两行，跑一遍",
-    "在浏览器里改文件，用内置终端跑测试。少切一个窗口。",
+    "从仓库打开文件，保存后就能在工作台查看改动。",
   ],
   patch: [
     "补丁审阅",
@@ -192,38 +192,36 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") mobile(false);
 });
 
-// Replay the three sample deliveries locally. R17 is delivered twice and R18
-// belongs to a separate return for the same order and SKU.
-const deliveries = [
-  { time: "10:02", order: "8042", line: "R17" },
-  { time: "10:03", order: "8042", line: "R17" },
-  { time: "15:26", order: "8042", line: "R18" },
-];
-const rules = document.querySelectorAll("[data-rule]");
-function replay(rule) {
-  const seen = new Set();
-  let units = 0;
-  for (const button of rules)
-    button.setAttribute("aria-pressed", String(button.dataset.rule === rule));
-  const rows = deliveries.map((delivery) => {
-    const key = delivery[rule];
-    const skip = rule !== "none" && seen.has(key);
-    seen.add(key);
-    if (!skip) units++;
-    const row = document.createElement("p");
-    row.innerHTML = `<code>${delivery.time}</code><b>明细 ${delivery.line}</b><span>${skip ? "跳过" : "入账"}</span><strong>${skip ? "—" : "+1"}</strong>`;
-    row.classList.toggle("skipped", skip);
-    return row;
-  });
-  $("#ledger").replaceChildren(...rows);
-  $("#total").textContent = `入库 ${units} 件`;
-  $("#balance").textContent = ["漏了 R18", "不多不少，正好！", "R17 算了两回"][
-    units - 1
-  ];
-  $("#balance").classList.toggle("good", units === 2);
+// Replay the same main → dev switch with either cache key.
+const branchFiles = {
+  main: ["README.md", "index.ts"],
+  dev: ["README.md", "index.ts", "search.ts"],
+};
+const cacheModes = document.querySelectorAll("[data-cache]");
+function replay(mode) {
+  for (const button of cacheModes)
+    button.setAttribute("aria-pressed", String(button.dataset.cache === mode));
+  const cache = new Map();
+  const keyFor = (branch) =>
+    JSON.stringify(mode === "branch" ? ["notes", branch] : ["notes"]);
+  for (const branch of ["main", "dev"]) {
+    const key = keyFor(branch);
+    if (!cache.has(key)) cache.set(key, branchFiles[branch]);
+    const rows = cache.get(key).map((file) => {
+      const row = document.createElement("li");
+      row.textContent = file;
+      row.classList.toggle("added", !branchFiles.main.includes(file));
+      return row;
+    });
+    $("#" + branch + "-files").replaceChildren(...rows);
+  }
+  const found = cache.get(keyFor("dev")).includes("search.ts");
+  $("#cache-key").textContent = keyFor("dev");
+  $("#file-status").textContent = found ? "已显示 search.ts" : "缺少 search.ts";
+  $("#file-status").classList.toggle("good", found);
 }
-for (const button of rules) button.onclick = () => replay(button.dataset.rule);
-replay("order");
+for (const button of cacheModes) button.onclick = () => replay(button.dataset.cache);
+replay("repo");
 
 // Native scrolling drives all three scenes. In compact layouts or with reduced
 // motion, the same content stays in the document with its normal controls.
@@ -445,8 +443,6 @@ function selectInstallMode(active) {
       document.getElementById(id).hidden = !selected;
     }
   }
-  $(".install-grid h2").textContent =
-    active === modes.firstElementChild ? "一句话，开工有谱。" : "三行命令，开工有谱。";
 }
 for (const button of modes.querySelectorAll("button")) {
   button.onclick = () => selectInstallMode(button);
@@ -457,6 +453,7 @@ modes.hidden = false;
 const copyMessages = {
   repo: "仓库地址已复制",
   commands: "命令已复制，请粘贴到终端",
+  "windows-commands": "命令已复制，请粘贴到 PowerShell",
   "install-prompt": "提示词已复制，请发给本机编程助手",
 };
 let timer;

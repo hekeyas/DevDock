@@ -4,13 +4,13 @@ import json
 import os
 import re
 import shutil
-import signal
 import subprocess
 import tempfile
 import tomllib
 from pathlib import Path
 
 from app.services.errors import DesktopError
+from app.services.processes import kill_tree
 
 
 def command():
@@ -100,7 +100,7 @@ class Server:
     def kill(self):
         if self.alive():
             try:
-                os.killpg(self.proc.pid, signal.SIGKILL)
+                kill_tree(self.proc)
             except ProcessLookupError:
                 pass
 

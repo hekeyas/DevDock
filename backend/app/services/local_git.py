@@ -5,7 +5,6 @@ import os
 import re
 import shlex
 import shutil
-import signal
 import stat
 import subprocess
 import sys
@@ -13,6 +12,7 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+from app.services.agent_files import open_source, windows_relative
 from app.services.github import (
     DesktopError,
     gh_env,
@@ -20,6 +20,7 @@ from app.services.github import (
     network_env,
     valid_repo_part,
 )
+from app.services.processes import kill_tree
 
 PROJECT = Path(__file__).resolve().parents[3]
 PROGRESS = re.compile(
@@ -96,7 +97,11 @@ def browse_directories(value: str | None) -> dict:
 
 def destination(full_name: str, root: Path) -> Path:
     parts = full_name.split("/")
-    if len(parts) != 2 or not all(valid_repo_part(part) for part in parts):
+    if (
+        len(parts) != 2
+        or not all(valid_repo_part(part) for part in parts)
+        or (os.name == "nt" and not windows_relative(full_name))
+    ):
         raise DesktopError("GitHub 返回了无效的仓库路径。", 400)
     target = root.joinpath(*parts)
     if target.resolve() != target:
@@ -128,7 +133,9 @@ def git_args(*args: str, network: bool = False) -> list[str]:
         "submodule.recurse=false",
     ]
     if network:
-        helper = "!" + shlex.quote(gh_executable()) + " auth git-credential"
+        helper = (
+            "!" + shlex.quote(Path(gh_executable()).as_posix()) + " auth git-credential"
+        )
         options.extend(
             [
                 "-c",
@@ -204,7 +211,8 @@ def import_directory(directory: str) -> tuple[Path, str]:
     top = run_git(folder, "rev-parse", "--show-toplevel", check=False)
     if top.returncode:
         raise DesktopError("请选择包含 Git 工作区的文件夹。", 422)
-    root = Path(top.stdout.removesuffix("\n")).resolve()
+    name = top.stdout.removesuffix("\n")
+    root = Path(name.removesuffix("\r") if os.name == "nt" else name).resolve()
     verify_checkout(root)
     origin = run_git(
         root, "config", "--get", "remote.origin.url", check=False
@@ -231,6 +239,15 @@ def same_origin(path: Path, full_name: str) -> bool:
 def publish(source: Path, target: Path):
     # The target may be created by another program while a large download runs.
     # Publish atomically, even when that other directory is empty.
+    if sys.platform == "win32":
+        # Windows rename never replaces an existing destination.
+        try:
+            source.rename(target)
+        except FileExistsError:
+            raise DesktopError(
+                "目标目录已存在，请先检查目录内容，再重试。", 409
+            ) from None
+        return
     libc = ctypes.CDLL(None, use_errno=True)
     if sys.platform == "darwin":
         result = libc.renamex_np(
@@ -241,7 +258,7 @@ def publish(source: Path, target: Path):
             -100, os.fsencode(source), -100, os.fsencode(target), 1
         )  # RENAME_NOREPLACE
     else:
-        raise DesktopError("本地克隆目前支持 macOS 和 Linux。", 503)
+        raise DesktopError("当前操作系统不支持本地克隆。", 503)
     if result:
         number = ctypes.get_errno()
         if number in (errno.EEXIST, errno.ENOTEMPTY):
@@ -298,7 +315,7 @@ async def clone(
         finally:
             if process.returncode is None:
                 try:
-                    os.killpg(process.pid, signal.SIGKILL)
+                    kill_tree(process)
                 except ProcessLookupError:
                     pass
                 await process.wait()
@@ -328,16 +345,22 @@ def change_summary(path: Path) -> dict:
 DIFF_LIMIT = 96 * 1024
 
 
-def file_diff(path: Path, relative: str) -> dict:
-    verify_checkout(path)
+def checkout_file(relative: str) -> Path:
     parts = Path(relative)
     if (
         not relative
         or "\0" in relative
         or parts.is_absolute()
+        or (os.name == "nt" and not windows_relative(relative))
         or any(p == ".." or p.lower() == ".git" for p in parts.parts)
     ):
         raise DesktopError("无效的仓库文件路径。", 422)
+    return parts
+
+
+def file_diff(path: Path, relative: str) -> dict:
+    verify_checkout(path)
+    checkout_file(relative)
     entry = next((c for c in changes(path, relative) if c["path"] == relative), None)
     if not entry:
         return {"sections": [], "message": "此文件已没有工作区更改。"}
@@ -351,9 +374,7 @@ def file_diff(path: Path, relative: str) -> dict:
             if stat.S_ISLNK(kind):
                 data = os.fsencode(os.readlink(file))
             elif stat.S_ISREG(kind):
-                with os.fdopen(
-                    os.open(file, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
-                ) as stream:
+                with os.fdopen(open_source(file), "rb") as stream:
                     data = (
                         stream.read(DIFF_LIMIT + 1)
                         if stat.S_ISREG(os.fstat(stream.fileno()).st_mode)

@@ -12,6 +12,15 @@ from app.services.github import DesktopError
 from app.services.local_git import absolute_directory, existing_directory, writable_root
 
 _active = asyncio.Lock()
+_WINDOWS_PICKER = """
+Add-Type -AssemblyName System.Windows.Forms
+$dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+$dialog.SelectedPath = $env:DEVDOCK_PICKER_PATH
+if ($dialog.ShowDialog() -eq 'OK') {
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    [Console]::Write($dialog.SelectedPath)
+}
+"""
 _MAC_PICKER = """on run argv
     set startFolder to (POSIX file (item 1 of argv)) as alias
     activate
@@ -31,6 +40,15 @@ def picker_command(initial: str | None) -> list[str]:
         folder = existing_directory(absolute_directory(initial or "~"))
     except DesktopError:
         folder = Path.home()
+    if sys.platform == "win32":
+        return [
+            "powershell.exe",
+            "-NoProfile",
+            "-STA",
+            "-Command",
+            _WINDOWS_PICKER,
+            str(folder),
+        ]
     if sys.platform == "darwin":
         # The path is a script argument, including when it contains quotes or spaces.
         return ["/usr/bin/osascript", "-e", _MAC_PICKER, str(folder)]
@@ -63,12 +81,17 @@ async def pick_directory(
         raise DesktopError("系统文件夹选择器已打开，请先完成当前选择。", 409)
     async with _active:
         command = picker_command(initial)
+        options = {}
+        if sys.platform == "win32":
+            # Do not interpolate file names into PowerShell source.
+            options["env"] = {**os.environ, "DEVDOCK_PICKER_PATH": command.pop()}
         try:
             process = await asyncio.create_subprocess_exec(
                 *command,
                 stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
+                **options,
             )
         except OSError:
             raise DesktopError(
@@ -88,7 +111,7 @@ async def pick_directory(
                 raise DesktopError(
                     "系统文件夹选择器未能完成，可以直接填写父目录。", 503
                 )
-            selected = os.fsdecode(output.removesuffix(b"\n"))
+            selected = os.fsdecode(output.removesuffix(b"\n")).removeprefix("\ufeff")
             return str(writable_root(selected)) if selected else None
         except TimeoutError:
             raise DesktopError("选择文件夹已超时，请重新打开选择器。", 408) from None

@@ -16,7 +16,16 @@ import d from "./CloneLocationDialog.module.css";
 type CloneRepo = Pick<Checkout, "id" | "full_name"> & { directory?: string };
 
 function childPath(directory: string, name: string) {
+  if (directory.includes("\\")) {
+    return directory.replace(/[\\/]+$/, "") + "\\" + name.replaceAll("/", "\\");
+  }
   return directory.replace(/\/+$/, "") + "/" + name;
+}
+
+function cloneRoot(directory: string) {
+  const sep = directory.includes("\\") ? "\\" : "/";
+  const parent = directory.split(sep).slice(0, -2).join(sep);
+  return /^[A-Za-z]:$/.test(parent) ? parent + sep : parent || sep;
 }
 
 export function CloneLocationDialog({
@@ -35,7 +44,7 @@ export function CloneLocationDialog({
   const pathId = useId();
   const client = useQueryClient();
   const previousRoot = repo?.directory
-    ? repo.directory.split("/").slice(0, -2).join("/") || "/"
+    ? cloneRoot(repo.directory)
     : defaultRoot;
   const [custom, setCustom] = useState(!repo || previousRoot !== defaultRoot);
   const [path, setPath] = useState(previousRoot);

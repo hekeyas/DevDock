@@ -4,15 +4,16 @@ import json
 import os
 import re
 import shlex
-import signal
+import shutil
 import subprocess
 import tempfile
 import time
 from pathlib import Path
 
 from app.services import local_git, project_agent
-from app.services.errors import DesktopError
 from app.services.agent_files import eligible as eligible
+from app.services.errors import DesktopError
+from app.services.processes import kill_tree
 
 TIMEOUT = 180
 OUTPUT_LIMIT = 16 * 1024
@@ -64,8 +65,8 @@ def discover(root: Path) -> list[dict]:
                 {
                     "id": command
                     if directory == Path(".")
-                    else f"{directory} · {command}",
-                    "directory": str(directory),
+                    else f"{directory.as_posix()} · {command}",
+                    "directory": directory.as_posix(),
                     "command": command,
                     "argv": argv,
                     "script": script[:500],
@@ -76,7 +77,7 @@ def discover(root: Path) -> list[dict]:
         if has("package.json"):
             try:
                 raw, _ = project_agent.snapshot(
-                    root, str(directory / "package.json"), limit=512 * 1024
+                    root, (directory / "package.json").as_posix(), limit=512 * 1024
                 )
                 package = json.loads(raw or "{}")
                 scripts = package.get("scripts", {})
@@ -123,10 +124,10 @@ def discover(root: Path) -> list[dict]:
             and any((folder / "tests").glob("test*.py"))
         ):
             python = (
-                ".venv/bin/python"
-                if (folder / ".venv/bin/python").is_file()
-                else "python3"
+                ".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python"
             )
+            if not (folder / python).is_file():
+                python = "python" if os.name == "nt" else "python3"
             if (folder / "tests").is_dir() and not (folder / "tests").is_symlink():
                 add([python, "-m", "unittest", "discover", "-s", "tests"])
             add([python, "-m", "pytest", "-q"])
@@ -161,11 +162,30 @@ def run(root: Path, check: dict) -> dict:
         if key in os.environ
     }
     env.update(CI="true", NO_COLOR="1", GIT_TERMINAL_PROMPT="0")
+    argv = check["argv"]
+    if os.name == "nt":
+        env["PYTHONUTF8"] = "1"
+        for key in (
+            "SYSTEMROOT",
+            "COMSPEC",
+            "PATHEXT",
+            "USERPROFILE",
+            "TEMP",
+            "TMP",
+            "APPDATA",
+            "LOCALAPPDATA",
+        ):
+            if key in os.environ:
+                env[key] = os.environ[key]
+        program = str(directory / argv[0]) if "/" in argv[0] else shutil.which(argv[0])
+        if not program:
+            raise DesktopError("请先安装所选的项目检查工具。", 409)
+        argv = [program, *argv[1:]]
     started = time.monotonic()
     with tempfile.TemporaryFile() as log:
         try:
             process = subprocess.Popen(
-                check["argv"],
+                argv,
                 cwd=directory,
                 env=env,
                 stdin=subprocess.DEVNULL,
@@ -181,7 +201,7 @@ def run(root: Path, check: dict) -> dict:
             code = process.wait(timeout=TIMEOUT)
         except subprocess.TimeoutExpired:
             try:
-                os.killpg(process.pid, signal.SIGKILL)
+                kill_tree(process)
             except ProcessLookupError:
                 pass
             process.wait()

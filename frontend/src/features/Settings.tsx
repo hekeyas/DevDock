@@ -27,6 +27,12 @@ import { AgentSettings } from "./AgentSettings";
 import s from "./Settings.module.css";
 import d from "./Dock.module.css";
 
+const toolInfo = {
+  codex: ["Codex CLI", "用于通过本机 Codex 登录调用 Agent。"],
+  vscode: ["桌面编辑器 · VS Code", "安装桌面版 VS Code 后即可打开项目。"],
+  "code-server": ["内嵌编辑器 · code-server", "可在项目目录执行 make install-editor 安装。"],
+};
+
 function GeneralSettings() {
   const account = useAccount(),
     logout = useGitHubLogout(),
@@ -35,9 +41,8 @@ function GeneralSettings() {
   const tools = useQuery({
     queryKey: ["local-tools"],
     queryFn: ({ signal }) =>
-      desktop<Record<"codex" | "code-server", string | null>>(
-        "/settings/tools",
-        { signal },
+      desktop<Partial<Record<keyof typeof toolInfo, string | null>>>(
+        "/settings/tools", { signal },
       ),
     retry: false,
   });
@@ -150,19 +155,12 @@ function GeneralSettings() {
           />
         )}
         {tools.data &&
-          (["codex", "code-server"] as const).map((key) => (
+          (["codex", "vscode" in tools.data ? "vscode" : "code-server"] as const).map((key) => (
             <div className={s.row} key={key}>
               <div>
-                <strong>
-                  {key === "codex" ? "Codex CLI" : "内嵌编辑器 · code-server"}
-                </strong>
+                <strong>{toolInfo[key][0]}</strong>
                 <small>
-                  <code>
-                    {tools.data[key] ??
-                      (key === "codex"
-                        ? "用于通过本机 Codex 登录调用 Agent。"
-                        : "可在项目目录执行 make install-editor 安装。")}
-                  </code>
+                  <code>{tools.data[key] ?? toolInfo[key][1]}</code>
                 </small>
               </div>
               <span className={s.status} data-found={Boolean(tools.data[key])}>

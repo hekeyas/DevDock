@@ -1,6 +1,6 @@
 # DevDock 项目总结
 
-DevDock 是一个面向开发者的本地 AI 代码仓库工作台。开发者可以从 GitHub 克隆仓库，或导入已有的本地工作区，在浏览器中查看 Git 历史、编辑代码，并让 Agent 针对当前仓库回答问题或生成修改补丁。编辑器、Git 和 Agent 使用同一份本地工作副本，因此用户可以直接核对 AI 读了哪些文件、建议改哪些行，以及修改后的 Git 差异。
+DevDock 是一个面向开发者的本地 AI 代码仓库工作台。开发者可以从 GitHub 克隆仓库，或导入已有的本地工作区，查看 Git 历史、编辑代码，并让 Agent 针对当前仓库回答问题或生成修改补丁。编辑器、Git 和 Agent 使用同一份本地工作副本，因此用户可以直接核对 AI 读了哪些文件、建议改哪些行，以及修改后的 Git 差异。
 
 ## 一、已经实现的功能
 
@@ -8,7 +8,7 @@ DevDock 是一个面向开发者的本地 AI 代码仓库工作台。开发者�
 | --- | --- |
 | GitHub 与仓库管理 | 登录、退出和重新连接 GitHub，按语言或所有者浏览仓库，创建仓库并预览 README。克隆时可选择默认目录或自选目录，也可导入本地 Git 仓库和 worktree。 |
 | Git 工作区 | 查看工作区和暂存区差异、切换分支、快进拉取，沿提交图查看分叉与合并。从更改列表可以直接打开对应文件。 |
-| 浏览器编辑器 | 通过 code-server 打开当前仓库，编辑文件、使用终端并查看保存后的更改。终端调用本机的编译器和解释器，用户无需安装桌面版 VS Code。 |
+| 项目编辑器 | macOS 和 Linux 通过 code-server 在浏览器中编辑，Windows 预览版可打开桌面版 VS Code。保存后可在工作台查看更改。 |
 | 项目脉络图 | 从源码归纳功能和关联，沿着图谱核对代码位置。支持编辑、保存个人图谱，并导出 README 导航或独立交互网页。 |
 | Agent 对话 | 工作台 Agent 和项目 Agent 支持侧栏、悬浮和专注模式。可切换历史会话、预览源码和补丁、查看本轮工具调用与项目记忆。 |
 | 测试与提交 | 项目 Agent 识别仓库的测试和构建命令。用户确认后可运行检查、提交指定文件、将当前分支推送到 GitHub。 |
@@ -25,7 +25,7 @@ flowchart TD
     API --> DB["PostgreSQL"]
     DB --> Jobs["克隆任务进程"]
     Jobs --> Repo["本地 Git 工作区"]
-    API --> Editor["code-server 编辑器"]
+    API --> Editor["code-server 或桌面版 VS Code"]
     Editor --> Repo
     API --> Agent["DeerFlow Harness 与模型"]
     Agent --> Tools["DevDock 按页面和仓库提供的工具"]
@@ -75,7 +75,7 @@ DevDock 复用 DeerFlow Harness 的 Agent 工厂和 LangGraph 工具调用循环
 
 ## 六、本地运行与源码入口
 
-准备 Node.js 22、pnpm、uv、Git、GitHub CLI 和 PostgreSQL 16 命令行工具，在 DevDock 根目录执行：
+请先按[安装指南](INSTALL.md)准备依赖。Windows x64 预览版在 PowerShell 中运行 `python scripts/setup.py setup`。macOS 和 Linux 可在 DevDock 根目录运行以下命令。
 
 ```sh
 make install

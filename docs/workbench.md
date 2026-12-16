@@ -5,7 +5,7 @@
 ## GitHub 和本地仓库
 
 1. 打开首页。已通过 `gh` 登录 github.com 的电脑会直接显示当前账号。点击「登录 GitHub」可通过设备码授权。从「设置 → 通用」选择「退出 GitHub」可退出 DevDock 并继续查看本地仓库。再次登录时可以授权其他账号，或选择「使用本机 GitHub CLI 账号」重新连接已有登录。
-2. GitHub 仓库可以按主要语言或所有者分组，再结合名称搜索和可见性筛选。点击「克隆到本地」，选择「使用默认目录」或「自选目录」。点击「浏览…」可打开 macOS 的系统文件夹选择器，Linux 桌面使用已安装的 Zenity 或 KDialog。也可以输入绝对路径或以 `~/` 开头的路径。确认最终位置后点击「开始克隆」，任务页会显示进度。「本地仓库」可以按所有者或克隆状态分组，离线也能查看。
+2. GitHub 仓库可以按主要语言或所有者分组，再结合名称搜索和可见性筛选。点击「克隆到本地」，选择「使用默认目录」或「自选目录」。点击「浏览…」可打开 Windows 或 macOS 的系统文件夹选择器，Linux 桌面使用已安装的 Zenity 或 KDialog。也可以输入绝对路径或以 `~/` 开头的路径。确认最终位置后点击「开始克隆」，任务页会显示进度。「本地仓库」可以按所有者或克隆状态分组，离线也能查看。
 3. 初始父目录为项目内的 `repositories/`，可在首次设置前通过 `DEVDOCK_REPOS_DIR` 指定。点击「设置 → 通用」中的「修改目录」可保存新的默认值。每个工作副本存放在所选父目录下的 `<所有者>/<仓库名>/`，已克隆的项目按其记录的位置打开。克隆保留完整提交历史和 HTTPS origin，私有仓库使用本机 GitHub CLI 的授权。
 4. 在仓库详情点击分支或将其拖到「当前分支」可切换工作区。首次选择远程分支会建立对应的本地跟踪分支。「提交历史」按父提交绘制最近 60 条可达提交，包含分叉、合并及分支位置。点击更改文件可查看工作区或暂存区的差异。
 5. 在左侧「新建仓库」可用 Agent 起草名称、简介和 README。点击「采用草稿」后可继续编辑。勾选「添加 README 文件」可手写 Markdown，或载入已有的 .md 文件并预览。点击「创建仓库」后，DevDock 会将确认的内容写入当前 GitHub 个人账号下的新仓库。
@@ -17,7 +17,9 @@
 
 在仓库详情的更改文件旁点击编辑器图标，可以打开对应文件并查看差异。编辑器工具栏的「更改」面板读取同一工作目录，保存后自动刷新。
 
-在「本地仓库」列表或仓库详情点击「打开编辑器」，DevDock 会启动随项目安装的 code-server，在浏览器里打开所选工作副本，无需安装桌面版 VS Code。左侧资源管理器可以打开文件，保存会写回本机。点「返回仓库」即可查看 Git 更改。
+在 Windows 上，先安装桌面版 VS Code。选择「打开编辑器」后点击「打开 VS Code」，允许浏览器启动桌面应用。保存文件后回到 DevDock 即可查看差异。
+
+在 macOS 和 Linux 上，点击「打开编辑器」后，DevDock 会启动随项目安装的 code-server，在浏览器里打开所选工作副本，无需安装桌面版 VS Code。左侧资源管理器可以打开文件，保存会写回本机。点「返回仓库」即可查看 Git 更改。
 
 从编辑器菜单选择 **Terminal → New Terminal**，即可使用本机已有的编译器、解释器和项目脚本。首次在仓库中启动终端时，编辑器可能询问是否信任该项目。
 
@@ -116,7 +118,7 @@ Java 项目按源码和包结构分析，支持 Maven、Gradle 和普通 Java �
 
 每条命令在全新的离线副本里运行。副本包含 Git 跟踪及未忽略的可读文本和当前草稿，过滤敏感路径、符号链接、依赖与构建目录。最多 6,000 个文件、64 MiB，单个复制文件不超过 2 MiB。已安装的项目 `node_modules` 可只读使用。程序产生的文件随副本清理，只有通过 `edit` 生成的草稿会进入补丁。命令输出末尾最多 6,000 字节会交给当前模型，审阅时请注意仓库脚本和输出可能包含私密信息。
 
-macOS 使用 `sandbox-exec`，Linux 需要可用的 Bubblewrap（`/usr/bin/bwrap`）。隔离不可用时，Agent 可以继续查阅和准备补丁，不会自动切换到真实工作区运行命令。需要网络、额外依赖、完整资源或真实工作区的任务，请核对环境后使用下方的「测试与提交」。
+macOS 使用 `sandbox-exec`，Linux 需要可用的 Bubblewrap（`/usr/bin/bwrap`）。Windows 预览版暂不支持离线命令。在 Windows 或其他无法使用隔离环境的系统上，Agent 可以继续查阅和准备补丁，不会自动切换到真实工作区运行命令。需要网络、额外依赖、完整资源或真实工作区的任务，请核对环境后使用下方的「测试与提交」。
 
 ### 在对话里测试、提交和推送
 
@@ -143,17 +145,17 @@ macOS 使用 `sandbox-exec`，Linux 需要可用的 Bubblewrap（`/usr/bin/bwrap
 
 - **本机 Codex** 通过 [App Server](https://developers.openai.com/codex/app-server/) 的标准输入输出通信。先安装 Codex CLI 并运行 `codex login`。同一轮的工具回调共用一个原生线程，模型返回最终结构化回答后才结束这一轮。DevDock 指定的模型和推理强度优先，留空时沿用本机 CLI 配置。已验证 `0.178.0-alpha.5`，动态工具接口为实验性协议。启动失败时检查 CLI 版本和登录状态，任务不会自动切换到别的服务。
 - **持续会话** 仅限已保存的同一聊天。进程内最多保留 4 个空闲线程，空闲 5 分钟后回收。切换工作区、模型、页面技能或工具权限，版本不一致或服务重启后，从数据库历史重新开始。只有成功写入聊天记录的轮次才能接续。每轮独立分配草稿、工具预算和命令授权。委派调查、图谱分析和评测使用单独的临时线程。
-- **其他模型** 使用 DeerFlow Harness 的 `create_deerflow_agent`。优先使用 `DEVDOCK_DEERFLOW_PYTHON` 指定的解释器，也支持后端环境内安装的 Harness 或相邻的 `../deer-flow/backend/.venv/bin/python`。无需启动 DeerFlow 网页或网关。
+- **其他模型** 使用 DeerFlow Harness 的 `create_deerflow_agent`。优先使用 `DEVDOCK_DEERFLOW_PYTHON` 指定的解释器，也支持后端环境内安装的 Harness 或相邻的 `../deer-flow/backend/.venv/bin/python`（Windows 为 `../deer-flow/backend/.venv/Scripts/python.exe`）。无需启动 DeerFlow 网页或网关。
 
 首次配置其他模型时，可从 DevDock 根目录准备外部运行环境。需要 Python 3.12，若已有兼容环境，可直接设置解释器路径。
 
 ```sh
 git clone https://github.com/bytedance/deer-flow.git ../deer-flow
 git -C ../deer-flow checkout --detach 83f1776cb11f88bad568ad06c597bf9e2c685d16
-(cd ../deer-flow/backend && uv sync --locked --no-dev --python 3.12)
+uv sync --directory ../deer-flow/backend --locked --no-dev --python 3.12
 ```
 
-在「模型供应商」中选择服务，输入 API Key，点击「测试连接并获取模型」。选中模型后，DevDock 用一条结构化请求验证模型并保存为默认值。自定义兼容服务可指定 Base URL。未开放模型目录的服务可手动填写模型 ID。凭据和模型库使用本机 Fernet 密钥加密，新文件位于 `.local/agent-settings.enc` 与 `.local/agent-settings.key`。两者均仅当前用户可读写，请一并备份。已有配置仍可读取，原来的明文配置文件应按密钥文件管理。
+在「模型供应商」中选择服务，输入 API Key，点击「测试连接并获取模型」。选中模型后，DevDock 用一条结构化请求验证模型并保存为默认值。自定义兼容服务可指定 Base URL。未开放模型目录的服务可手动填写模型 ID。凭据和模型库使用本机 Fernet 密钥加密，新文件位于 `.local/agent-settings.enc` 与 `.local/agent-settings.key`。请将其放在仅当前用户可读写的目录并一并备份。已有配置仍可读取，原来的明文配置文件应按密钥文件管理。
 
 在仓库详情点击「项目指引与记忆」。项目模型、指引及记忆按本地仓库隔离。项目 Agent 按当前文件所在目录读取适用的 AGENTS.md 或 AGENTS.override.md，并选取最多六条项目记忆。支持手动添加、编辑和删除，也可在项目聊天发送「记住：……」，或确认回复中的候选记忆。
 

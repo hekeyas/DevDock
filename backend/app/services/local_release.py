@@ -19,8 +19,10 @@ import time
 from pathlib import Path
 from threading import Event, Lock, Thread
 
+from app.services.agent_files import open_source
 from app.services.deployment import STALE, Workspace, redact
 from app.services.errors import DesktopError
+from app.services.processes import kill_tree
 
 # The user must review the full argv, including package scripts. Hosts outside
 # this set, shell recipes and system administration remain instructions only.
@@ -29,7 +31,7 @@ HOSTS = frozenset(
     "dotnet ruby bundle php composer deno flask streamlit vite".split()
 )
 RESERVED = re.compile(
-    r"(?i)^(PATH|SHELL|HOME|USER|.*_PROXY|TMPDIR|LANG|LD_.*|DYLD_.*|PYTHON.*|NODE_.*|NPM_.*|GIT_.*|BASH_.*|ENV|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|GODEBUG|GOPATH)$"
+    r"(?i)^(PATH|SHELL|HOME|USER|.*_PROXY|TMPDIR|LANG|LD_.*|DYLD_.*|PYTHON.*|NODE_.*|NPM_.*|GIT_.*|BASH_.*|ENV|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|GODEBUG|GOPATH|SYSTEMROOT|WINDIR|PATHEXT|COMSPEC|USERPROFILE|TEMP|TMP|APPDATA|LOCALAPPDATA)$"
 )
 PREPARE_TIMEOUT = 600
 READY_TIMEOUT = 90
@@ -40,16 +42,32 @@ _runs = {}
 _tickets = {}
 
 
-def executable(name):
+def command_prefix(name):
     if name not in HOSTS:
         return None
+    if os.name == "nt" and name == "python3":
+        name = "python"
     program = shutil.which(name)
-    if program and Path(program).is_absolute():
-        return program
+    if not program or not Path(program).is_absolute():
+        return None
+    if os.name != "nt" or Path(program).suffix.lower() == ".exe":
+        return [program]
+    # Pass reviewed arguments directly to Node instead of a .cmd shell wrapper.
+    js = {
+        "npm": "npm/bin/npm-cli.js",
+        "pnpm": "pnpm/bin/pnpm.cjs",
+        "yarn": "yarn/bin/yarn.js",
+    }.get(name)
+    if js and (node := shutil.which("node.exe")):
+        script = Path(program).parent / "node_modules" / js
+        if Path(node).is_absolute() and script.is_file():
+            return [node, str(script)]
     return None
 
 
 def artifact(name):
+    if os.name == "nt" and not name.lower().endswith(".exe"):
+        return False
     return bool(re.fullmatch(r"\./[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}", name))
 
 
@@ -177,11 +195,13 @@ def preflight(workspace, target):
                 "启动前将检查构建产物" if generated else "仅支持本次新构建的程序",
             )
             continue
-        path = executable(name)
+        prefix = command_prefix(name)
         check(
             name,
-            path,
-            path or ("未找到，请先安装运行时" if name in HOSTS else "需要人工操作"),
+            prefix,
+            " ".join(prefix)
+            if prefix
+            else ("未找到可直接运行的程序" if name in HOSTS else "需要人工操作"),
         )
     url = address(target)
     available = url and port_free(target["port"])
@@ -334,7 +354,7 @@ def copy_sources(workspace, destination, cancel):
         source = workspace.root / path
         if source.resolve() != source:
             raise DesktopError(STALE, 409)
-        fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        fd = open_source(source)
         with os.fdopen(fd, "rb") as src:
             st = os.fstat(fd)
             if (
@@ -354,13 +374,18 @@ def copy_sources(workspace, destination, cancel):
 
 
 def terminate(process):
+    if os.name == "nt":
+        if process.poll() is None:
+            kill_tree(process)
+        process.wait()
+        return
     try:
         os.killpg(process.pid, signal.SIGTERM)
         try:
             process.wait(timeout=1.5)
         except subprocess.TimeoutExpired:
             pass
-        os.killpg(process.pid, signal.SIGKILL)
+        kill_tree(process)
     except ProcessLookupError:
         pass
     process.wait()
@@ -415,7 +440,7 @@ class Release:
         if launch and not port_free(target["port"]):
             raise DesktopError("端口已被占用，启动已取消。", 409)
         argv = step["argv"]
-        program = executable(argv[0])
+        prefix = command_prefix(argv[0])
         cwd = folder / step["directory"]
         if launch and artifact(argv[0]):
             output = cwd / argv[0]
@@ -424,11 +449,11 @@ class Release:
                 and output.is_file()
                 and os.access(output, os.X_OK)
             ):
-                program = str(output)
-        if not program or cwd.resolve() != cwd or not cwd.is_dir():
+                prefix = [str(output)]
+        if not prefix or cwd.resolve() != cwd or not cwd.is_dir():
             raise DesktopError("执行环境已变化，请重新检查。", 409)
         child = subprocess.Popen(
-            [program, *argv[1:]],
+            [*prefix, *argv[1:]],
             cwd=cwd,
             env={**env, **(values if launch else {})},
             stdin=subprocess.DEVNULL,
@@ -497,6 +522,18 @@ class Release:
                     PYTHONUNBUFFERED="1",
                     NO_COLOR="1",
                 )
+                if os.name == "nt":
+                    env.update(
+                        SYSTEMROOT=os.environ["SystemRoot"],
+                        USERPROFILE=str(home),
+                        TEMP=str(home),
+                        TMP=str(home),
+                        PYTHONUTF8="1",
+                        APPDATA=str(home / "AppData/Roaming"),
+                        LOCALAPPDATA=str(home / "AppData/Local"),
+                        COMSPEC=os.environ["COMSPEC"],
+                        PATHEXT=os.environ["PATHEXT"],
+                    )
                 # A private HOME must not force an already installed toolchain
                 # to be downloaded again. Pass cache directories only.
                 caches = {

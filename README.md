@@ -17,13 +17,13 @@
 
 ## 让 AI 安装 DevDock
 
-在 macOS 或 Linux 上，把下面这段话复制给能操作本机终端的 **Codex、Claude Code** 等编程助手。装工作台无需先配置模型。
+在 macOS、Linux 或 Windows x64（预览版）上，把下面这段话复制给能操作本机终端的 **Codex、Claude Code** 等编程助手。装工作台无需先配置模型。
 
 ```text
 请在本机安装并启动 DevDock。
 仓库地址为 https://github.com/hekeyas/DevDock
 复用已有仓库或克隆到新目录，先读根目录的 INSTALL.md，再检查环境、补齐依赖。保留现有代码和数据，提权或端口冲突时先问我。
-运行 make verify，告诉我验收结果、访问地址和停止方法。
+按当前系统的安装指南验证工作台，告诉我验收结果、访问地址和停止方法。
 ```
 
 [查看安装流程与故障处理](INSTALL.md) · [自己动手安装](#启动) · [用 DevDock 部署其他项目](#ai-部署)
@@ -120,7 +120,7 @@
 <thead><tr><th>来源功能 →</th><th>中心功能</th><th>→ 影响的功能</th></tr></thead>
 <tbody><tr>
 <td align="right"><a href="#dd-gp2qjf-tz322w">导入仓库</a><br><a href="#dd-gp2qjf-93xz92">查看源码</a></td>
-<td align="center"><strong>代码编辑器</strong><br>在浏览器里查看、编辑本机文件，也可以打开终端。</td>
+<td align="center"><strong>代码编辑器</strong><br>在浏览器里编辑本机文件，Windows 使用桌面版 VS Code。</td>
 <td><a href="#dd-gp2qjf-1d9wr9b">项目 Agent</a></td>
 </tr></tbody></table>
 <details><summary>查看 3 条关联的动作与影响</summary>
@@ -216,7 +216,9 @@
 | 按订单号去重 | +1 | 跳过 | 跳过 | 少了 1 件 |
 | 按退货明细号去重 | +1 | 跳过 | +1 | **正好 2 件** |
 
-在这个例子里，一条明细对应一次入库。要查清问题，得先找出**谁发消息、谁重试、谁记账**。可以在[官网试三种规则](https://68.233.124.141/#features)，也可以[在本机运行演示](site/README.md#本地预览与测试)，查看[演示数据和计算逻辑](site/public/site.js)。
+在这个例子里，一条明细对应一次入库。要查清问题，得先找出**谁发消息、谁重试、谁记账**。
+
+[官网的交互案例](https://68.233.124.141/#features)演示了如何排查切换分支后文件列表未更新的问题。也可以[在本机运行演示](site/README.md#本地预览与测试)，查看[模拟数据和缓存逻辑](site/public/site.js)。
 
 在自己的仓库里，从「本地仓库 → 项目脉络图」开始。
 
@@ -294,7 +296,23 @@ Codex 在一次原生会话内连续调用 DevDock 工具。同一个聊天里�
 
 ### 先把工作台跑起来
 
-支持 macOS 和 Linux。只想管理仓库、看历史、读静态依赖或在浏览器里写代码，可以先跳过模型配置。
+管理仓库、查看提交、阅读静态依赖和编辑代码都可以跳过模型配置。
+
+#### Windows x64（原生预览版）
+
+准备 Git for Windows、Python 3.9+、uv、Node.js 22、pnpm 10.26.2 和 PostgreSQL 16 或 17。用普通用户打开 PowerShell，无需安装 WSL 或 Make。
+
+```powershell
+git clone https://github.com/hekeyas/DevDock.git
+cd DevDock
+python scripts/setup.py setup
+```
+
+打开 [本地工作台](http://127.0.0.1:3100)。在同一目录运行 `python scripts/setup.py verify` 检查服务，运行 `python scripts/setup.py stop` 停止。再次启动只需执行最后一行。
+
+Windows 使用桌面版 VS Code 打开项目和文件。Agent 可以查阅代码、准备补丁，暂不支持离线执行命令。需要运行测试时，可在「测试与提交」中确认并执行。详见 [Windows 安装指南](INSTALL.md#windows-x64预览版)。
+
+#### macOS / Linux
 
 | 用途 | 准备 |
 | --- | --- |
@@ -317,8 +335,9 @@ make setup
 <details>
 <summary>数据库、端口与日志</summary>
 
-- 默认数据库位于 `.local/postgres`，通过私有 Unix 套接字连接。macOS 可用 `brew install postgresql@16` 安装。Linux 请确保 `pg_ctl`、`initdb`、`psql` 和 `createdb` 在 `PATH` 中。
-- 使用已有数据库时，先核对目标，再用 `make install` 和 `make dev`。在启动前将 `DATABASE_URL` 设为 DevDock 专用数据库的 `postgresql+psycopg://...` 地址。启动脚本会执行迁移。
+- Windows 的独立数据库位于 `.local/postgres-win`，仅监听 `127.0.0.1:5442`，备份时请一并保留 `.local/postgres-win.key`。
+- macOS 和 Linux 的默认数据库位于 `.local/postgres`，通过私有 Unix 套接字连接。macOS 可用 `brew install postgresql@16` 安装。Linux 请确保 `pg_ctl`、`initdb`、`psql` 和 `createdb` 在 `PATH` 中。
+- macOS 和 Linux 使用已有数据库时，先核对目标，再用 `make install` 和 `make dev`。在启动前将 `DATABASE_URL` 设为 DevDock 专用数据库的 `postgresql+psycopg://...` 地址。启动脚本会执行迁移。
 - 前端使用 `3100`，后端使用 `8100`。可打开 [API 文档](http://localhost:8100/docs)，或查看 `.local/web.log`、`.local/api.log` 和 `.local/checkouts.log`。
 
 </details>
@@ -334,7 +353,7 @@ make setup
 ```sh
 git clone https://github.com/bytedance/deer-flow.git ../deer-flow
 git -C ../deer-flow checkout --detach 83f1776cb11f88bad568ad06c597bf9e2c685d16
-(cd ../deer-flow/backend && uv sync --locked --no-dev --python 3.12)
+uv sync --directory ../deer-flow/backend --locked --no-dev --python 3.12
 ```
 
 已有兼容环境时，可在启动前设置 `DEVDOCK_DEERFLOW_PYTHON` 指向对应的 Python。无需启动 DeerFlow 网页或网关。
@@ -374,8 +393,12 @@ GitHub 会[过滤 README 中的脚本](https://github.com/github/markup)，页�
 
 完整后端测试包含一次离线 DeerFlow SDK 集成测试。请先按[模型设置](#设置)准备 DeerFlow 环境。单独验证安装助手只需 Python 3.9+。
 
+Windows 可运行 `python -m unittest scripts.test_setup scripts.test_windows`。在没有 `.local` 的全新测试副本中，可运行 `python scripts/windows_smoke.py` 检查安装、导入、分支切换、源码定位、编辑器链接、停止和重启。详见 [Windows 自动化测试](.github/workflows/windows.yml)。
+
+macOS 和 Linux 可运行以下检查。
+
 ```sh
-python3 -m unittest scripts.test_setup
+python3 -m unittest scripts.test_setup scripts.test_windows
 # 在固定版本上运行 DevDock 自测，不调用模型
 make eval
 # 任务回放会在临时仓库内运行测试，不调用模型

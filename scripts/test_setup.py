@@ -23,15 +23,16 @@ class LocalInstallTests(unittest.TestCase):
         stack.enter_context(patch.object(setup, "PID", location / "setup.pid"))
 
     def test_published_instructions_match(self):
-        readme = (setup.ROOT / "README.md").read_text()
-        site = (setup.ROOT / "site/public/index.html").read_text()
-        for element in ("install-prompt", "commands"):
+        readme = (setup.ROOT / "README.md").read_text(encoding="utf-8")
+        site = (setup.ROOT / "site/public/index.html").read_text(encoding="utf-8")
+        for element in ("install-prompt", "commands", "windows-commands"):
             snippet = re.search(rf'id="{element}">([^<]+)<', site)[1]
             self.assertIn("\n" + snippet + "\n", readme)
         self.assertIn("INSTALL.md", site)
         self.assertTrue((setup.ROOT / "INSTALL.md").is_file())
 
-    @patch("scripts.setup.os.geteuid", return_value=1000)
+    @patch("scripts.setup.platform.system", return_value="Linux")
+    @patch("scripts.setup.os.geteuid", return_value=1000, create=True)
     @patch("scripts.setup.shutil.which", return_value=None)
     @patch("scripts.setup.socket.socket")
     @patch("scripts.setup.subprocess.run")

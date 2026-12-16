@@ -21,10 +21,24 @@ import s from "./LocalEditor.module.css";
 interface EditorSession {
   full_name: string;
   url: string;
+  desktop?: boolean;
 }
 
 function Workbench({ session }: { session: EditorSession }) {
   const [loaded, setLoaded] = useState(false);
+  if (session.desktop) {
+    return (
+      <div className={s.centered}>
+        <div className={s.error}>
+          <h2>在 VS Code 中编辑</h2>
+          <p>Windows 版使用桌面编辑器。保存后可在工作台查看更改、审阅补丁。</p>
+          <a className={s.button} href={session.url}>
+            <CodeIcon size={16} /> 打开 VS Code
+          </a>
+        </div>
+      </div>
+    );
+  }
   return (
     <>
       {!loaded && (
@@ -125,7 +139,7 @@ export function LocalEditor({
           <span className={s.toolbarLabel}>更改</span>
           {changes.data ? " · " + changes.data.change_count : ""}
         </button>
-        {session.isSuccess && (
+        {session.isSuccess && !session.data.desktop && (
           <button
             type="button"
             className={s.button}

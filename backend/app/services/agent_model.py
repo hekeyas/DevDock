@@ -2,7 +2,6 @@ import json
 import sys
 from importlib.util import find_spec
 import os
-import signal
 import time
 from contextvars import ContextVar
 import subprocess
@@ -14,6 +13,7 @@ from urllib.parse import urlencode, urlsplit
 from app.services import agent_settings, native_codex
 from app.services.agent_tools import Toolset
 from app.services import agent_progress, agent_trace
+from app.services.processes import kill_tree
 from app.services.errors import DesktopError, ToolBudgetExceeded
 
 LIMIT = BoundedSemaphore(2)
@@ -163,7 +163,7 @@ def _exchange(python, backend, request, tools, timeout):
 
         def stop():
             try:
-                os.killpg(worker.pid, signal.SIGKILL)
+                kill_tree(worker)
             except ProcessLookupError:
                 pass
 
@@ -227,7 +227,9 @@ def _dispatch(connection, request, tools, timeout):
         or (
             sys.executable
             if find_spec("deerflow")
-            else backend.parents[1] / "deer-flow/backend/.venv/bin/python"
+            else backend.parents[1]
+            / "deer-flow/backend/.venv"
+            / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         )
     )
     if not python.is_file():

@@ -1,7 +1,6 @@
 """Local installation and lifecycle commands for DevDock. Standard library only."""
 
 import argparse
-import fcntl
 import http.client
 import json
 import os
@@ -113,7 +112,7 @@ def verify(process=None, timeout=120):
             (name for port, path, name in checks if not probe(port, path)), None
         )
         if not failed:
-            print(f"✓ 工作台、API、数据库和前端代理已就绪。打开 {WEB}")
+            print(f"工作台、API、数据库和前端代理已就绪。打开 {WEB}")
             return
         if not process or time.monotonic() >= deadline:
             raise SystemExit(f"{failed}未就绪。" + LOGS)
@@ -186,6 +185,16 @@ def main():
     parser.add_argument("action", choices=actions)
     action = parser.parse_args().action
     os.chdir(ROOT)
+    if sys.platform == "win32":
+        if __package__:
+            from . import windows
+        else:
+            import windows
+
+        windows.run(action, verify)
+        return
+    import fcntl
+
     if action in ("doctor", "verify"):
         actions[action]()
         return
@@ -199,6 +208,10 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        for stream in (sys.stdout, sys.stderr):
+            if stream and not stream.isatty():
+                stream.reconfigure(encoding="utf-8")
     try:
         main()
     except (OSError, subprocess.SubprocessError) as error:

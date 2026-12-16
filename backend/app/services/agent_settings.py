@@ -121,6 +121,10 @@ def _locked_file(path: Path):
             import fcntl
 
             fcntl.flock(guard.fileno(), fcntl.LOCK_EX)
+        elif os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(guard.fileno(), msvcrt.LK_LOCK, 1)
         yield
 
 

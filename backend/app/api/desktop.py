@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field, SecretStr
@@ -1195,6 +1195,12 @@ def open_checkout(repo_id: int):
             raise DesktopError("请等克隆完成后再打开目录。", 409)
         directory = Path(row.directory)
     local_git.verify_checkout(directory)
+    if sys.platform == "win32":
+        try:
+            os.startfile(directory)
+        except OSError:
+            raise DesktopError("无法打开资源管理器，请检查仓库目录。", 503) from None
+        return {"opened": True}
     opener = shutil.which("open" if sys.platform == "darwin" else "xdg-open")
     if not opener:
         raise DesktopError("系统文件管理器不可用，请复制页面上的本地路径。", 503)
@@ -1221,15 +1227,7 @@ def open_editor(
     local_git.verify_checkout(directory)
     selected = None
     if file is not None:
-        relative = Path(file)
-        if (
-            "\0" in file
-            or relative.is_absolute()
-            or ".." in relative.parts
-            or any(s.lower() == ".git" for s in relative.parts)
-        ):
-            raise DesktopError("无效的仓库文件路径。", 422)
-        path = directory / relative
+        path = directory / local_git.checkout_file(file)
         if path.resolve().is_relative_to(directory) and path.is_file():
             selected = path
     origin = request.headers.get("origin")
@@ -1237,6 +1235,13 @@ def open_editor(
     host = urlsplit(origin or ("http://" + authority)).hostname
     if host not in {"localhost", "127.0.0.1"}:
         raise DesktopError("请通过 http://localhost:3100 打开本地编辑器。", 403)
+    if sys.platform == "win32":
+        path = (selected or directory).resolve()
+        return {
+            "full_name": name,
+            "desktop": True,
+            "url": "vscode://file/" + quote(path.as_posix(), safe="/:"),
+        }
     connection = editor.open()
     response.set_cookie(
         "devdock_editor",
